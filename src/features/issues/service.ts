@@ -314,9 +314,15 @@ export async function updateIssue(actorId: string | null, issueId: string, patch
     };
 
     const changes = diffIssue(current, next);
-    if (changes.length === 0) return { identifier: before.identifier, changed: false };
+    const reordering = patch.sortOrder !== undefined;
+    if (changes.length === 0 && !reordering) return { identifier: before.identifier, changed: false };
 
     const data: Prisma.IssueUncheckedUpdateInput = {};
+    // The client computes the midpoint (ADR-7) from the neighbors it last saw and the server
+    // writes it as given, trusting the FOR UPDATE lock above to serialize concurrent moves of
+    // *this* row. Two different rows dropped into the same gap at once can still compute
+    // overlapping values — acceptable for single-team MVP usage, not reconciled server-side.
+    if (reordering) data.sortOrder = patch.sortOrder;
     for (const { field } of changes) {
       switch (field) {
         case "title":
