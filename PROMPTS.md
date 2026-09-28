@@ -79,7 +79,7 @@ Use the feature-workflow skill. Implement FR-11 and FR-16.
 
 - Cycles: admins create cycles (name, start, end); issues can be assigned to a cycle from the detail panel and the palette. Cycle page with scope (points), completed points, progress bar and the list of its issues.
 - Insights page with shadcn charts: issues by status, points completed in the current cycle, and throughput (issues completed per week for the last 6 weeks).
-- Do NOT build a burndown chart: that is ENG-51, reserved for the live demo.
+- Do NOT build a burndown chart: that is ENG-51, which stays in the backlog.
 
 Branch: eng-5-cycles-insights.
 ```
@@ -108,6 +108,7 @@ Use the feature-workflow skill. Implement FR-18 and a final polish pass.
 
 1. prisma/seed.ts: team ENG; 3–4 members; labels (frontend, backend, infra, bug, feature, design); cycles "Cycle 1" (past), "Cycle 2" (current), "Cycle 3" (next). Issues ENG-1 to ENG-50 must be the real backlog we used to build Orbit (foundation, issues core, board, palette, cycles, insights, webhook, seed, CI...) with realistic statuses, estimates, dates and activity history so insights look alive.
    Also create, with status Todo in Cycle 2 and the exact acceptance criteria from section 4 of the requirements: ENG-51 "Cycle burndown chart", ENG-52 "AI effort estimate", ENG-53 "Overdue and at-risk indicators". Do not implement them.
+   Due dates must be computed relative to the moment the seed runs (not hardcoded), so that at any time there are about 4 open issues already past due and about 3 open issues due within the next 2 days, spread across statuses and assignees. Some Done issues can have past due dates too.
 2. Polish: skeletons on every view, designed empty states, consistent spacing and typography, hover and focus states, both themes checked. Use the Playwright MCP to screenshot each view in light and dark and fix what looks off.
 3. One Playwright E2E happy path: create an issue, move it on the board, open its detail.
 4. Make sure lint, typecheck, unit tests and CI all pass.
@@ -119,7 +120,7 @@ Branch: eng-7-seed-polish.
 
 ## Prompt del live coding (el miércoles)
 
-Usa el issue que haya votado la audiencia. Dilo en voz alta mientras lo escribes:
+Es el único cambio en vivo. Dilo en voz alta mientras lo escribes:
 
 ```text
 Implement ENG-53 using the feature-workflow skill.
