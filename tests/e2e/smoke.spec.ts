@@ -61,7 +61,7 @@ test("creates an issue, moves it on the board, and opens it in the detail panel"
   const card = page.getByRole("button", { name: new RegExp(`^${identifier}:`) });
   await expect(card).toBeVisible();
 
-  // dnd-kit's PointerSensor needs real incremental pointermove events past its activation
+  // dnd-kit's MouseSensor needs real incremental mousemove events past its activation
   // distance — Playwright's one-shot dragTo() doesn't generate enough of them to start the drag.
   const todoColumn = page.getByRole("region", { name: /^Todo,/ });
   const cardBox = (await card.boundingBox())!;

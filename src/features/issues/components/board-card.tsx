@@ -55,8 +55,11 @@ function CardBody({ issue }: { issue: IssueListItem }) {
   );
 }
 
+// `relative` makes the card the containing block for its sr-only (position: absolute) labels.
+// Without it they resolve against the app shell's <main>, escape the column's overflow clip and
+// stretch the whole page wide and tall.
 const cardClass =
-  "flex w-full select-none flex-col gap-2.5 rounded-lg border border-border/60 bg-card p-3 text-left shadow-xs transition-[box-shadow,opacity,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
+  "relative flex w-full select-none flex-col gap-2.5 rounded-lg border border-border/60 bg-card p-3 text-left shadow-xs transition-[box-shadow,opacity,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60";
 
 /** Floating copy that follows the pointer/key focus while dragging (DragOverlay). Not itself sortable. */
 export function BoardCardOverlay({ issue }: { issue: IssueListItem }) {
@@ -67,7 +70,7 @@ export function BoardCardOverlay({ issue }: { issue: IssueListItem }) {
   );
 }
 
-/** A card in a column: draggable (mouse or keyboard) and clickable to open the detail panel. */
+/** A card in a column: draggable (mouse, touch press-and-hold, or keyboard) and clickable to open the detail panel. */
 export function BoardCard({ issue, onOpen }: { issue: IssueListItem; onOpen: (identifier: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: issue.id,
@@ -98,7 +101,9 @@ export function BoardCard({ issue, onOpen }: { issue: IssueListItem; onOpen: (id
       }}
       className={cn(
         cardClass,
-        "cursor-grab hover:border-border active:cursor-grabbing",
+        // manipulation (not none) keeps native swipe scrolling for the delay-based TouchSensor;
+        // the callout rule stops iOS showing its long-press menu over a press-and-hold drag.
+        "cursor-grab touch-manipulation [-webkit-touch-callout:none] hover:border-border active:cursor-grabbing",
         isDragging && "opacity-40",
       )}
     >

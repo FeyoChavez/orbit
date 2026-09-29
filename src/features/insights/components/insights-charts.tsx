@@ -54,23 +54,27 @@ export function StatusChart({ data }: { data: StatusCount[] }) {
           </Bar>
         </BarChart>
       </ChartContainer>
-      <table className="sr-only">
-        <caption>Issues by status</caption>
-        <thead>
-          <tr>
-            <th scope="col">Status</th>
-            <th scope="col">Issues</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.status}>
-              <th scope="row">{row.label}</th>
-              <td>{row.count}</td>
+      {/* sr-only on a wrapper, not the table: a table can't shrink below its content, so it would
+          ignore sr-only's 1px width and push the page wider than the screen on mobile. */}
+      <div className="sr-only">
+        <table>
+          <caption>Issues by status</caption>
+          <thead>
+            <tr>
+              <th scope="col">Status</th>
+              <th scope="col">Issues</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.status}>
+                <th scope="row">{row.label}</th>
+                <td>{row.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -111,26 +115,28 @@ export function ThroughputChart({ data }: { data: ThroughputWeek[] }) {
           </Bar>
         </BarChart>
       </ChartContainer>
-      <table className="sr-only">
-        <caption>Issues completed per week, last {rows.length} weeks</caption>
-        <thead>
-          <tr>
-            <th scope="col">Week starting</th>
-            <th scope="col">Issues completed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((week) => (
-            <tr key={week.weekStart}>
-              <th scope="row">
-                {format(parseISO(week.weekStart), "MMMM d, yyyy")}
-                {week.isCurrent ? " (in progress)" : ""}
-              </th>
-              <td>{week.count}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Issues completed per week, last {rows.length} weeks</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week starting</th>
+              <th scope="col">Issues completed</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((week) => (
+              <tr key={week.weekStart}>
+                <th scope="row">
+                  {format(parseISO(week.weekStart), "MMMM d, yyyy")}
+                  {week.isCurrent ? " (in progress)" : ""}
+                </th>
+                <td>{week.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
