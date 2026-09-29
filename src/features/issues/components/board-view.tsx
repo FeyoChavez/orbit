@@ -15,14 +15,25 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
-import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import { cn } from "@/lib/utils";
 
-import { midpointSortOrder, STATUS_ORDER, type IssueStatus } from "../domain";
+import { intersectionRatio, scrollOffsetFor } from "../board-scroll";
+import { midpointSortOrder, STATUS_LABELS, STATUS_ORDER, type IssueStatus } from "../domain";
 import type { IssueDetail, IssueListItem } from "../types";
 import { BoardCardOverlay } from "./board-card";
 import { BoardColumn } from "./board-column";
+import { StatusIcon } from "./issue-icons";
 import { IssueDetailSheet } from "./issue-detail-sheet";
 import { useIssueMutations } from "./issue-mutations";
 
@@ -51,6 +62,134 @@ function findColumn(columns: Columns, id: string): IssueStatus | null {
 // panel instead (see BoardCard), so keyboard dragging is space-only here.
 const KEYBOARD_CODES = { start: [KeyboardCode.Space], cancel: [KeyboardCode.Esc], end: [KeyboardCode.Space] };
 
+// How much of a column must be visible for it to count as "current" in MobileColumnNav — shared
+// between the live IntersectionObserver and the post-jump resync so they never disagree.
+const VISIBLE_THRESHOLD = 0.6;
+
+/**
+ * Below `sm` only one column fits on screen, so this chip row shows every status with its count,
+ * marks the one in view and jumps to a column on click (mouse and keyboard users can't swipe).
+ */
+function MobileColumnNav({ columns, scrollerRef }: { columns: Columns; scrollerRef: RefObject<HTMLDivElement | null> }) {
+  const [current, setCurrent] = useState<IssueStatus>(STATUS_ORDER[0]);
+  const navRef = useRef<HTMLElement>(null);
+  // Set while a jumpTo's smooth scroll is in flight, so the observer doesn't flicker the active
+  // chip through every column it scrolls past on the way to the target.
+  const jumpingRef = useRef(false);
+  const jumpFallbackRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Keep the active chip in view. scrollTo on the row itself, not scrollIntoView, so the page
+  // never jumps vertically when the user is scrolled down a long column.
+  useEffect(() => {
+    const nav = navRef.current;
+    const chip = nav?.querySelector(`[data-chip="${current}"]`);
+    if (!nav || !chip) return;
+    nav.scrollTo({
+      left: scrollOffsetFor(nav.getBoundingClientRect().left, chip.getBoundingClientRect().left, nav.scrollLeft),
+      behavior: "smooth",
+    });
+  }, [current]);
+
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (jumpingRef.current) return;
+        for (const entry of entries) {
+          if (entry.isIntersecting) setCurrent((entry.target as HTMLElement).dataset.status as IssueStatus);
+        }
+      },
+      { root, threshold: VISIBLE_THRESHOLD },
+    );
+    root.querySelectorAll("[data-status]").forEach((column) => observer.observe(column));
+    return () => observer.disconnect();
+  }, [scrollerRef]);
+
+  // Ends the post-jump suppression window and resyncs `current` from actual layout — not just
+  // clearing the flag and trusting the optimistic guess, since a jump can be interrupted (a manual
+  // swipe, or scroll-snap settling on a neighbor) before reaching its target. Uses the same
+  // threshold as the observer above so the two mechanisms agree on what counts as "current."
+  const endJump = useCallback(() => {
+    jumpingRef.current = false;
+    clearTimeout(jumpFallbackRef.current);
+    const root = scrollerRef.current;
+    if (!root) return;
+    const rootRect = root.getBoundingClientRect();
+    const entries = [...root.querySelectorAll<HTMLElement>("[data-status]")].map((column) => {
+      const rect = column.getBoundingClientRect();
+      return {
+        status: column.dataset.status as IssueStatus,
+        ratio: intersectionRatio(rootRect.left, rootRect.right, rect.left, rect.right),
+      };
+    });
+    const best = entries.reduce<{ status: IssueStatus; ratio: number } | null>(
+      (max, entry) => (!max || entry.ratio > max.ratio ? entry : max),
+      null,
+    );
+    if (best && best.ratio >= VISIBLE_THRESHOLD) setCurrent(best.status);
+  }, [scrollerRef]);
+
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root) return;
+    // Chrome/Firefox fire `scrollend` once the scroll (and any snap settling) truly stops, giving
+    // an exact end point instead of a guessed delay; the fixed-delay timer armed in jumpTo is a
+    // backstop regardless (Safari lacks `scrollend`, and a jump to the already-active column never
+    // scrolls at all, so no scroll event — let alone `scrollend` — would otherwise fire for it).
+    if (!("onscrollend" in window)) return;
+    root.addEventListener("scrollend", endJump);
+    return () => root.removeEventListener("scrollend", endJump);
+  }, [scrollerRef, endJump]);
+
+  useEffect(() => () => clearTimeout(jumpFallbackRef.current), []);
+
+  function jumpTo(status: IssueStatus) {
+    const scroller = scrollerRef.current;
+    const column = scroller?.querySelector(`[data-status="${status}"]`);
+    if (!scroller || !column) return;
+    setCurrent(status); // optimistic: don't wait on the observer to confirm what the user just chose
+    jumpingRef.current = true;
+    clearTimeout(jumpFallbackRef.current);
+    jumpFallbackRef.current = setTimeout(endJump, 700);
+    scroller.scrollTo({
+      left: scrollOffsetFor(scroller.getBoundingClientRect().left, column.getBoundingClientRect().left, scroller.scrollLeft),
+      behavior: "smooth",
+    });
+  }
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label="Board columns"
+      className="sticky top-12 z-[5] flex shrink-0 scrollbar-none gap-1.5 overflow-x-auto border-b border-border/70 bg-background px-4 py-2 sm:hidden"
+    >
+      {STATUS_ORDER.map((status) => {
+        const active = status === current;
+        return (
+          <button
+            key={status}
+            type="button"
+            data-chip={status}
+            onClick={() => jumpTo(status)}
+            aria-current={active ? "true" : undefined}
+            className={cn(
+              "flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-[12px] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+              active
+                ? "border-brand/30 bg-brand/8 text-foreground dark:border-brand/35 dark:bg-brand/12"
+                : "border-border/80 text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <StatusIcon status={status} title="" />
+            {STATUS_LABELS[status]}
+            <span className="text-muted-foreground tabular-nums">{columns[status].length}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
 /**
  * The dnd-kit surface. Column membership is `baseColumns`, computed straight from the
  * server/optimistic `issues` prop on every render, with `dragColumns` as a session-scoped
@@ -70,6 +209,7 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
   const [dragColumns, setDragColumns] = useState<Columns | null>(null);
   const columns = dragColumns ?? baseColumns;
   const dragging = dragColumns !== null;
+  const scrollerRef = useRef<HTMLDivElement>(null);
 
   // ADR-6: poll for changes from other sources (other users, later the GitHub webhook).
   // Paused mid-drag so it never yanks a card the user is holding.
@@ -184,9 +324,11 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
+      <MobileColumnNav columns={columns} scrollerRef={scrollerRef} />
       <div
+        ref={scrollerRef}
         className={cn(
-          "flex flex-1 items-start gap-3 overflow-x-auto p-4 sm:snap-none",
+          "flex flex-1 items-start gap-3 overflow-x-auto p-4 max-sm:scrollbar-none sm:snap-none",
           // Suspended mid-drag: dnd-kit's own auto-scroll drives scrollLeft to reveal an
           // off-screen column, and mandatory snap fights a programmatic scroll at rest.
           dragging ? "snap-none" : "snap-x snap-mandatory scroll-px-4",
