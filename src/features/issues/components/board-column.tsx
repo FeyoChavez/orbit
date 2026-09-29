@@ -24,7 +24,8 @@ export function BoardColumn({
   return (
     <section
       aria-label={`${STATUS_LABELS[status]}, ${issues.length} issues`}
-      className="flex w-[calc(100vw-2rem)] shrink-0 snap-start flex-col sm:w-72"
+      data-status={status}
+      className="flex w-[85vw] shrink-0 snap-start flex-col sm:w-72"
     >
       <div className="flex h-8 shrink-0 items-center gap-2 px-1">
         <StatusIcon status={status} title="" />
