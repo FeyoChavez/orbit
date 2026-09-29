@@ -32,6 +32,10 @@ This is the evidence for the "Who decided what" and "Where the agent was wrong" 
 | Sep 29 | Seed: content | — | *Delegated.* ENG-1 to ENG-7 are the real phase epics (same identifiers as the branches and commits); ENG-6 and ENG-38 link the real PRs #8 and #9; 4 fictional team members; ENG-51/52/53 Todo in Cycle 2 with their acceptance criteria, not implemented | The seeded story matches the git history |
 | Sep 29 | E2E | — | *Delegated.* The happy path deletes the issue it creates (afterEach, also on failure) | E2E runs against the database the app shows; runs were leaving "E2E board test" issues on the board |
 | Sep 29 | Layout at 768 px | — | *Delegated.* List rows hide label chips below 1024 px | With the sidebar open, titles were cut to a few letters; labels stay in the detail panel and filters |
+| Sep 29 | Seed: env | Read `DIRECT_URL`/`DATABASE_URL` from `process.env` directly (flagged by the code reviewer) | *Delegated.* Fixed. The seed validates both URLs with `envSchema.pick(...)`, the app's own Zod rules. It can't import `src/lib/env.ts`, which is server-only and needs the whole app env | Same validation as the app. `prisma.config.ts` and `.env.example` updated to say so |
+| Sep 29 | Seed: reset guard | Require a flag before wiping (reviewer suggestion) | *Delegated.* Not added. The seed prints the database host it wrote to | Resetting is the seed's job, and the documented command stays `npx prisma db seed`. Anyone running it should know it wipes issues |
+| Sep 29 | Seed: ENG-51/52 cycle | Reviewer: §4 says ENG-51/52 "stay in the backlog"; move them out of Cycle 2 | *Delegated.* Kept in Cycle 2, status Todo | The engineer's phase 7 prompt says "status Todo in Cycle 2" for all three. "Backlog" in §4 means "not built", not the Backlog status. Cycle 2 therefore never reaches 100%, like a real cycle with carry-over |
+| Sep 29 | Before the demo | — | *Delegated.* Run `npx prisma db seed` on the demo's UTC day, after the last E2E run | Due dates are relative to the UTC day. Each E2E run also advances the issue counter, and the seed resets it, so the live ENG-53 work starts from a clean ENG-54 |
 | | | | | |
 
 ## Build timing
