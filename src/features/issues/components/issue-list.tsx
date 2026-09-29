@@ -66,7 +66,8 @@ function IssueRow({
         {issue.title}
       </Link>
 
-      <div className="ml-2 hidden shrink-0 items-center gap-1 md:flex">
+      {/* Labels need room: below 1024 px (sidebar open at 768) they'd squeeze the title to a few letters. */}
+      <div className="ml-2 hidden shrink-0 items-center gap-1 lg:flex">
         {issue.labels.slice(0, MAX_ROW_LABELS).map((label) => (
           <span
             key={label.id}

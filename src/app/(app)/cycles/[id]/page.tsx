@@ -9,7 +9,14 @@ import { IDENTIFIER_PATTERN } from "@/features/issues/domain";
 import { getIssueDetail } from "@/features/issues/service";
 import { requireUser } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "Cycle" };
+export async function generateMetadata({ params }: PageProps<"/cycles/[id]">): Promise<Metadata> {
+  // Metadata renders alongside the page, so it checks the session too: no cycle names for visitors.
+  await requireUser();
+  const parsedId = cycleIdSchema.safeParse((await params).id);
+  // `getCycle` is cached per request, so the page's own call reuses this lookup.
+  const cycle = parsedId.success ? await getCycle(parsedId.data) : null;
+  return { title: cycle?.name ?? "Cycle" };
+}
 
 export default async function CyclePage({ params, searchParams }: PageProps<"/cycles/[id]">) {
   await requireUser();

@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { deliveryHeadersSchema, pullRequestEventSchema } from "@/features/github/schemas";
+import { isHandledAction } from "@/features/github/domain";
+import { deliveryHeadersSchema, pullRequestActionSchema, pullRequestEventSchema } from "@/features/github/schemas";
 import { processPullRequestEvent } from "@/features/github/service";
 import { verifySignature } from "@/features/github/signature";
 import { revalidateIssueViews } from "@/features/issues/revalidate";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { readBodyWithLimit } from "@/lib/read-body";
 
 // The only public mutation endpoint (ADR-3). Authenticated by the HMAC signature, not a session.
 export const dynamic = "force-dynamic";
+// HMAC verification uses node:crypto.
+export const runtime = "nodejs";
 
 /** Pull request payloads are a few KB; GitHub caps them at 25 MB. Anything this big is not ours. */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -23,12 +27,8 @@ export async function POST(request: Request) {
   const event = request.headers.get("x-github-event");
   const base = { deliveryId, event };
 
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
-    logger.warn("github.webhook.rejected", { ...base, reason: "too_large" });
-    return reply(413, { error: "Payload too large" });
-  }
-  const rawBody = Buffer.from(await request.arrayBuffer());
-  if (rawBody.length > MAX_BODY_BYTES) {
+  const rawBody = await readBodyWithLimit(request, MAX_BODY_BYTES);
+  if (!rawBody) {
     logger.warn("github.webhook.rejected", { ...base, reason: "too_large" });
     return reply(413, { error: "Payload too large" });
   }
@@ -60,6 +60,14 @@ export async function POST(request: Request) {
     logger.warn("github.webhook.rejected", { ...base, reason: "invalid_json" });
     return reply(400, { error: "Invalid JSON" });
   }
+  // Unhandled actions (edited, labeled, synchronize…) are acknowledged before the full payload is
+  // validated, so a field we never read can't turn them into failed deliveries in GitHub.
+  const actionOnly = pullRequestActionSchema.safeParse(json);
+  if (actionOnly.success && !isHandledAction(actionOnly.data.action)) {
+    logger.info("github.webhook", { ...base, action: actionOnly.data.action, result: "ignored", reason: "action" });
+    return reply(200, { ok: true, result: "ignored" });
+  }
+
   const payload = pullRequestEventSchema.safeParse(json);
   if (!payload.success) {
     logger.warn("github.webhook.rejected", {

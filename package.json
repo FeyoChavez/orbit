@@ -4,6 +4,7 @@
   "private": true,
   "allowScripts": {
     "@prisma/engines": true,
+    "esbuild": true,
     "prisma": true,
     "unrs-resolver": true
   },
@@ -60,6 +61,7 @@
     "eslint-config-next": "16.3.6",
     "jsdom": "^29.1.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.0.2"
   }

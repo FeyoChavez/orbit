@@ -52,13 +52,16 @@ export async function processPullRequestEvent(deliveryId: string, event: PullReq
         ON CONFLICT (delivery_id) DO NOTHING`;
       if (inserted === 0) return { result: "duplicate" };
 
+      // Issues are locked before any link row: an issue delete locks the issue and then its links,
+      // so taking links first here could deadlock against it.
+      const issues = await lockIssues(tx, plan.targets);
+
       // Every existing link to this PR follows its state, including issues it no longer mentions.
       await tx.pullRequestLink.updateMany({
         where: { repo: pullRequest.repo, number: pullRequest.number, state: { not: plan.state } },
         data: { state: plan.state, url: pullRequest.url },
       });
 
-      const issues = await lockIssues(tx, plan.targets);
       const outcomes: IssueOutcome[] = [];
       for (const issue of issues) {
         outcomes.push(await applyToIssue(tx, issue, pullRequest, plan.state, plan.moveTo));

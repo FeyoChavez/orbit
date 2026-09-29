@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 
+import { deleteIssuesByTitle } from "./helpers/cleanup";
 import { signInAsTestUser } from "./helpers/session";
+
+// Titles of issues created by the current test, deleted afterwards even if the test fails,
+// so runs don't leave "E2E board test" issues on the seeded board.
+let createdTitles: string[] = [];
+test.afterEach(async () => {
+  await deleteIssuesByTitle(createdTitles);
+  createdTitles = [];
+});
 
 test("health endpoint reports ok", async ({ request }) => {
   const response = await request.get("/api/health");
@@ -36,6 +45,7 @@ test("creates an issue, moves it on the board, and opens it in the detail panel"
   await page.goto("/issues");
 
   const title = `E2E board test ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  createdTitles.push(title);
   await page.getByRole("button", { name: "New issue", exact: true }).first().click();
   await page.locator("#new-issue-title").fill(title);
   await page.keyboard.press("Control+Enter");

@@ -104,6 +104,13 @@ describe("processPullRequestEvent — opened", () => {
     expect(identifiers).toEqual(["ENG-7", "ENG-99"]);
   });
 
+  it("locks issues before touching link rows, the same order an issue delete uses", async () => {
+    await processPullRequestEvent("d-1", event("opened"));
+    const lockedAt = tx.$queryRaw.mock.invocationCallOrder[0];
+    const linksAt = tx.pullRequestLink.updateMany.mock.invocationCallOrder[0];
+    expect(lockedAt).toBeLessThan(linksAt);
+  });
+
   it("links the PR, logs it as GitHub and moves the issue to In Review", async () => {
     const outcome = await processPullRequestEvent("d-1", event("opened"));
 
