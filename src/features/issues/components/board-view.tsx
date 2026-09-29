@@ -17,6 +17,8 @@ import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { midpointSortOrder, STATUS_ORDER, type IssueStatus } from "../domain";
 import type { IssueDetail, IssueListItem } from "../types";
 import { BoardCardOverlay } from "./board-card";
@@ -182,7 +184,14 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className="flex flex-1 items-start gap-3 overflow-x-auto p-4">
+      <div
+        className={cn(
+          "flex flex-1 items-start gap-3 overflow-x-auto p-4 sm:snap-none",
+          // Suspended mid-drag: dnd-kit's own auto-scroll drives scrollLeft to reveal an
+          // off-screen column, and mandatory snap fights a programmatic scroll at rest.
+          dragging ? "snap-none" : "snap-x snap-mandatory scroll-px-4",
+        )}
+      >
         {STATUS_ORDER.map((status) => (
           <BoardColumn key={status} status={status} issues={columns[status]} onOpenIssue={onOpenIssue} />
         ))}

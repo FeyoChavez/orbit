@@ -22,7 +22,10 @@ export function BoardColumn({
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { status } });
 
   return (
-    <section aria-label={`${STATUS_LABELS[status]}, ${issues.length} issues`} className="flex w-72 shrink-0 flex-col">
+    <section
+      aria-label={`${STATUS_LABELS[status]}, ${issues.length} issues`}
+      className="flex w-[calc(100vw-2rem)] shrink-0 snap-start flex-col sm:w-72"
+    >
       <div className="flex h-8 shrink-0 items-center gap-2 px-1">
         <StatusIcon status={status} title="" />
         <h2 className="text-[13px] font-medium">{STATUS_LABELS[status]}</h2>
