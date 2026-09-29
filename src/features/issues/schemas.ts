@@ -5,7 +5,7 @@ import { IDENTIFIER_PATTERN, IssuePriority, IssueStatus } from "./domain";
 const id = z.string().trim().min(1).max(64);
 
 // Round-trips through Date so impossible days ("2026-02-31") are rejected instead of rolling over.
-const dateOnly = z
+export const dateOnly = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
   .refine((value) => {
@@ -65,4 +65,4 @@ export const deleteIssueSchema = z.object({ id });
 
 export const searchIssuesSchema = z.object({ q: z.string().trim().min(1).max(200) });
 
-export const getIssueStatusSchema = z.object({ identifier: z.string().regex(IDENTIFIER_PATTERN) });
+export const getIssueSummarySchema = z.object({ identifier: z.string().regex(IDENTIFIER_PATTERN) });

@@ -5,22 +5,24 @@ import { revalidatePath } from "next/cache";
 import { actionError, ok, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth";
 
-import type { IssueStatus } from "./domain";
 import {
   createIssueSchema,
   deleteIssueSchema,
-  getIssueStatusSchema,
+  getIssueSummarySchema,
   searchIssuesSchema,
   updateIssueSchema,
   type CreateIssueInput,
   type IssuePatchInput,
 } from "./schemas";
-import { createIssue, deleteIssue, getIssueStatus, searchIssues, updateIssue } from "./service";
-import type { IssueSearchResult } from "./types";
+import { createIssue, deleteIssue, getIssueSummary, searchIssues, updateIssue } from "./service";
+import type { IssueSearchResult, IssueSummary } from "./types";
 
+/** Every view that shows issue data, including cycle progress (FR-11) and insights (FR-16). */
 function revalidateIssueViews() {
   revalidatePath("/issues");
   revalidatePath("/board");
+  revalidatePath("/cycles", "layout");
+  revalidatePath("/insights");
 }
 
 export async function createIssueAction(input: CreateIssueInput): Promise<ActionResult<{ identifier: string }>> {
@@ -56,15 +58,13 @@ export async function searchIssuesAction(input: { q: string }): Promise<ActionRe
   }
 }
 
-export async function getIssueStatusAction(
-  input: { identifier: string },
-): Promise<ActionResult<{ id: string; status: IssueStatus } | null>> {
+export async function getIssueSummaryAction(input: { identifier: string }): Promise<ActionResult<IssueSummary | null>> {
   await requireUser();
   try {
-    const { identifier } = getIssueStatusSchema.parse(input);
-    return ok(await getIssueStatus(identifier));
+    const { identifier } = getIssueSummarySchema.parse(input);
+    return ok(await getIssueSummary(identifier));
   } catch (error) {
-    return actionError("issues.getStatus", error);
+    return actionError("issues.getSummary", error);
   }
 }
 

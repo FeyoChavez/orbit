@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { CycleDomainError } from "@/features/cycles/errors";
 import { IssueDomainError } from "@/features/issues/errors";
 
 /** What every Server Action returns: the client shows `error` in a toast and rolls back. */
@@ -18,7 +19,7 @@ export function actionError(action: string, error: unknown): { ok: false; error:
   if (error instanceof z.ZodError) {
     return { ok: false, error: error.issues[0]?.message ?? "Invalid input." };
   }
-  if (error instanceof IssueDomainError) return { ok: false, error: error.message };
+  if (error instanceof IssueDomainError || error instanceof CycleDomainError) return { ok: false, error: error.message };
 
   console.error(
     JSON.stringify({

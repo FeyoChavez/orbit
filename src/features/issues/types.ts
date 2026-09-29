@@ -29,6 +29,9 @@ export type IssueSearchResult = {
   status: IssueStatus;
 };
 
+/** What the command palette needs to act on the open issue. */
+export type IssueSummary = { id: string; status: IssueStatus; cycleId: string | null };
+
 export type IssueListItem = {
   id: string;
   identifier: string;

@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 const db = { issue: { findMany: vi.fn(), findUnique: vi.fn() } };
 vi.mock("@/lib/db", () => ({ db }));
 
-const { getIssueStatus, searchIssues } = await import("@/features/issues/service");
+const { getIssueSummary, searchIssues } = await import("@/features/issues/service");
 
 describe("searchIssues", () => {
   it("matches by title or identifier, scoped to the team, most recent first, capped at 8", async () => {
@@ -30,21 +30,21 @@ describe("searchIssues", () => {
   });
 });
 
-describe("getIssueStatus", () => {
+describe("getIssueSummary", () => {
   it("looks up by exact identifier, not a substring match", async () => {
-    db.issue.findUnique.mockResolvedValue({ id: "i1", status: "IN_PROGRESS" });
+    db.issue.findUnique.mockResolvedValue({ id: "i1", status: "IN_PROGRESS", cycleId: "c1" });
 
-    const result = await getIssueStatus("ENG-1");
+    const result = await getIssueSummary("ENG-1");
 
     expect(db.issue.findUnique).toHaveBeenCalledWith({
       where: { identifier: "ENG-1" },
-      select: { id: true, status: true },
+      select: { id: true, status: true, cycleId: true },
     });
-    expect(result).toEqual({ id: "i1", status: "IN_PROGRESS" });
+    expect(result).toEqual({ id: "i1", status: "IN_PROGRESS", cycleId: "c1" });
   });
 
   it("returns null for an identifier that does not exist", async () => {
     db.issue.findUnique.mockResolvedValue(null);
-    expect(await getIssueStatus("ENG-999")).toBeNull();
+    expect(await getIssueSummary("ENG-999")).toBeNull();
   });
 });
