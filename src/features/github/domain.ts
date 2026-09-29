@@ -8,6 +8,11 @@ import type { PullRequestEvent } from "./schemas";
 /** Actions that mean "this PR is up for review". */
 const REVIEW_ACTIONS = new Set(["opened", "reopened", "ready_for_review"]);
 
+/** Whether FR-15 does anything for this `pull_request` action; everything else is acknowledged and dropped. */
+export function isHandledAction(action: string): boolean {
+  return REVIEW_ACTIONS.has(action) || action === "closed";
+}
+
 /** Only work that hasn't reached review moves forward; Done and Canceled issues never move back. */
 const MOVES_TO_IN_REVIEW: ReadonlySet<IssueStatus> = new Set(["BACKLOG", "TODO", "IN_PROGRESS"]);
 

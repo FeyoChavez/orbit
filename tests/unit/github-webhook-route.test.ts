@@ -119,8 +119,32 @@ describe("POST /api/webhooks/github", () => {
     expect(logger.error).toHaveBeenCalledWith("github.webhook.failed", expect.objectContaining({ error: "db down" }));
   });
 
-  it("rejects an oversized body with 413", async () => {
+  it("rejects an oversized body with 413 when content-length says so", async () => {
     const response = await POST(request(payload, { "content-length": String(3 * 1024 * 1024) }));
     expect(response.status).toBe(413);
+  });
+
+  it("rejects an oversized body with 413 even without a content-length", async () => {
+    const big = "x".repeat(3 * 1024 * 1024);
+    const streamed = new Request("http://localhost/api/webhooks/github", {
+      method: "POST",
+      body: new Blob([big]).stream(),
+      duplex: "half",
+      headers: { "x-github-event": "pull_request", "x-github-delivery": "d-1", "x-hub-signature-256": signPayload(SECRET, big) },
+    } as RequestInit);
+    expect(streamed.headers.get("content-length")).toBeNull();
+
+    const response = await POST(streamed);
+    expect(response.status).toBe(413);
+    expect(processPullRequestEvent).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges an unhandled action without validating the rest of the payload", async () => {
+    // A branch name longer than the schema allows would be a 400 if it were validated.
+    const edited = JSON.stringify({ action: "edited", pull_request: { head: { ref: "x".repeat(1_000) } } });
+    const response = await POST(request(edited));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, result: "ignored" });
+    expect(processPullRequestEvent).not.toHaveBeenCalled();
   });
 });

@@ -94,6 +94,7 @@ function PullRequestRef({ pullRequest }: { pullRequest: NonNullable<ActivityEntr
       className="rounded-sm font-medium text-foreground underline decoration-border underline-offset-2 transition-colors duration-150 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       {pullRequest.repo}#{pullRequest.number}
+      <span className="sr-only"> (opens in GitHub)</span>
     </a>
   );
 }

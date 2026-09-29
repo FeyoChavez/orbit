@@ -17,6 +17,9 @@ export const pullRequestEventSchema = z.object({
 
 export type PullRequestEvent = z.infer<typeof pullRequestEventSchema>;
 
+/** Just the action, read first so ignored actions never go through full validation. */
+export const pullRequestActionSchema = z.object({ action: z.string().min(1).max(64) });
+
 export const deliveryHeadersSchema = z.object({
   deliveryId: z.string().min(1).max(64),
   event: z.string().min(1).max(64),
