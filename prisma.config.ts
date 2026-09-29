@@ -8,6 +8,8 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
+    // FR-18. Resets the domain data; see the header of prisma/seed.ts.
+    seed: "tsx prisma/seed.ts",
   },
   datasource: {
     // Migrations need a direct (session) connection, not the transaction pooler.
