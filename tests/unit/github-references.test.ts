@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { planPullRequestEvent, shouldMove } from "@/features/github/domain";
+import { isHandledAction, planPullRequestEvent, shouldMove } from "@/features/github/domain";
 import { MAX_REFERENCES, parseClosingReferences, parseReferences } from "@/features/github/references";
 import { pullRequestEventSchema, type PullRequestEvent } from "@/features/github/schemas";
 
@@ -104,6 +104,16 @@ describe("planPullRequestEvent", () => {
 
   it.each(["edited", "synchronize", "labeled", "converted_to_draft"])("ignores %s", (action) => {
     expect(planPullRequestEvent(event(action))).toBeNull();
+  });
+});
+
+describe("isHandledAction", () => {
+  // The route drops unhandled actions before the planner runs; the two must never disagree.
+  it.each([
+    "opened", "reopened", "ready_for_review", "closed", "edited", "synchronize", "labeled",
+    "converted_to_draft", "assigned", "review_requested", "auto_merge_enabled",
+  ])("agrees with planPullRequestEvent for %s", (action) => {
+    expect(isHandledAction(action)).toBe(planPullRequestEvent(event(action)) !== null);
   });
 });
 

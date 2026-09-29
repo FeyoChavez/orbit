@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cyclePhase, rangesOverlap } from "@/features/cycles/domain";
 import { startOfUtcWeek } from "@/features/insights/domain";
-import { ESTIMATE_OPTIONS, STATUS_ORDER } from "@/features/issues/domain";
+import { ESTIMATE_OPTIONS, PRIORITY_ORDER, STATUS_ORDER } from "@/features/issues/domain";
 
 import { buildSeedPlan, LABELS, MEMBERS, type IssuePlan } from "../../prisma/seed-data";
 
@@ -134,10 +134,13 @@ describe.each(RUN_TIMES)("buildSeedPlan at %s", (now) => {
     }
   });
 
-  it("orders each status column by urgency, starting at 0", () => {
+  it("orders each status column 0..n-1, most urgent first", () => {
+    const rank = (priority: string) => (priority === "NO_PRIORITY" ? 99 : PRIORITY_ORDER.indexOf(priority as never));
     for (const status of STATUS_ORDER) {
-      const orders = plan.issues.filter((issue) => issue.status === status).map((issue) => issue.sortOrder);
-      expect([...orders].sort((a, b) => a - b)).toEqual(orders.map((_, index) => index));
+      const column = plan.issues.filter((issue) => issue.status === status).sort((a, b) => a.sortOrder - b.sortOrder);
+      expect(column.map((issue) => issue.sortOrder)).toEqual(column.map((_, index) => index));
+      const ranks = column.map((issue) => rank(issue.priority));
+      expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     }
   });
 });

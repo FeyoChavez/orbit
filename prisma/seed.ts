@@ -11,15 +11,16 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { allocateIssueIdentifier, TEAM_KEY } from "@/features/issues/domain";
 import { PrismaClient } from "@/generated/prisma/client";
 import { pgConnectionConfig } from "@/lib/db-connection";
+import { envSchema } from "@/lib/env-schema";
 
 import { buildSeedPlan, LABELS, MEMBERS, REPO, type MemberKey } from "./seed-data";
 
-// Not `@/lib/db`: that module is server-only and reads the full app env. The seed only needs the
-// database. The direct (session) connection suits one long transaction better than the pooler.
-const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
-if (!connectionString) throw new Error("Set DIRECT_URL or DATABASE_URL (see .env.example).");
+// Not `@/lib/db` / `@/lib/env`: those are server-only and validate the whole app env (Auth.js,
+// webhook secret…). The seed validates just the database URLs with the same Zod rules, and uses
+// the direct (session) connection, which suits one long transaction better than the pooler.
+const { DIRECT_URL } = envSchema.pick({ DATABASE_URL: true, DIRECT_URL: true }).parse(process.env);
 
-const db = new PrismaClient({ adapter: new PrismaPg(pgConnectionConfig(connectionString)) });
+const db = new PrismaClient({ adapter: new PrismaPg(pgConnectionConfig(DIRECT_URL)) });
 
 async function main() {
   const plan = buildSeedPlan(new Date());
@@ -174,7 +175,7 @@ async function main() {
     { timeout: 120_000, maxWait: 20_000 },
   );
 
-  console.info(`Seeded (today = ${plan.today} UTC):`, summary);
+  console.info(`Seeded ${new URL(DIRECT_URL).hostname} (today = ${plan.today} UTC):`, summary);
 }
 
 main()

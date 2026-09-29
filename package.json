@@ -4,6 +4,7 @@
   "private": true,
   "allowScripts": {
     "@prisma/engines": true,
+    "esbuild": true,
     "prisma": true,
     "unrs-resolver": true
   },

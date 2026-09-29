@@ -416,6 +416,8 @@ const ISSUES: IssueSpec[] = [
     cycle: 2,
     created: -8.3,
   },
+  // No RESERVED_NOTE on ENG-53, on purpose: it is the live-demo issue (PROMPTS.md), and the agent
+  // reads this description when it implements it on stage. A "don't build this" note would get in the way.
   {
     n: 53,
     title: "Overdue and at-risk indicators",
