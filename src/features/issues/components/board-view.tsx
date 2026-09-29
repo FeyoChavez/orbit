@@ -4,14 +4,18 @@ import {
   closestCorners,
   DndContext,
   DragOverlay,
+  getFirstCollision,
   KeyboardCode,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
@@ -162,7 +166,7 @@ function MobileColumnNav({ columns, scrollerRef }: { columns: Columns; scrollerR
     <nav
       ref={navRef}
       aria-label="Board columns"
-      className="sticky top-12 z-[5] flex shrink-0 scrollbar-none gap-1.5 overflow-x-auto border-b border-border/70 bg-background px-4 py-2 sm:hidden"
+      className="flex shrink-0 scrollbar-none gap-1.5 overflow-x-auto border-b border-border/70 bg-background px-4 py-2 sm:hidden"
     >
       {STATUS_ORDER.map((status) => {
         const active = status === current;
@@ -210,6 +214,8 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
   const columns = dragColumns ?? baseColumns;
   const dragging = dragColumns !== null;
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const movedThisFrameRef = useRef(false);
+  const lastOverIdRef = useRef<UniqueIdentifier | null>(null);
 
   // ADR-6: poll for changes from other sources (other users, later the GitHub webhook).
   // Paused mid-drag so it never yanks a card the user is holding.
@@ -220,8 +226,11 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
     return () => clearInterval(interval);
   }, [router, dragging]);
 
+  // Touch needs a press-and-hold: with a distance constraint, any swipe that starts on a card
+  // picks it up, and on a phone nearly the whole column is cards, so the board couldn't scroll.
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: KEYBOARD_CODES }),
   );
 
@@ -233,6 +242,7 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       setActiveId(String(event.active.id));
+      lastOverIdRef.current = null;
       setDragColumns(baseColumns); // snapshot to mutate live for the rest of this drag
     },
     [baseColumns],
@@ -241,6 +251,24 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
   // Cross-column hover: live-move the card between arrays so the target column visibly makes
   // room and the source column closes the gap. Same-column hovers are left to dnd-kit's own
   // sortable animation and settled once, in handleDragEnd, to avoid fighting it.
+  // After a cross-column move the layout shifts, and collision detection can report the old
+  // column again before the new layout is measured — the card ping-pongs between the two until
+  // React hits "Maximum update depth exceeded". Collision detection holds the last target for
+  // the frame after a move (as in dnd-kit's multiple-containers example); once it's released,
+  // the real target is reported again, so a fast sweep still ends up in the right column.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => (movedThisFrameRef.current = false));
+    return () => cancelAnimationFrame(frame);
+  }, [dragColumns]);
+
+  const collisionDetection = useCallback<CollisionDetection>((args) => {
+    if (movedThisFrameRef.current && lastOverIdRef.current !== null) return [{ id: lastOverIdRef.current }];
+    const collisions = closestCorners(args);
+    const first = getFirstCollision(collisions, "id");
+    if (first !== null) lastOverIdRef.current = first;
+    return collisions;
+  }, []);
+
   const handleDragOver = useCallback((event: DragOverEvent) => {
     const { active, over } = event;
     if (!over) return;
@@ -261,6 +289,7 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
       const overIndex = overItems.findIndex((issue) => issue.id === overIdStr);
       const insertAt = overIndex >= 0 ? overIndex : overItems.length;
 
+      movedThisFrameRef.current = true;
       return {
         ...current,
         [from]: current[from].filter((issue) => issue.id !== activeIdStr),
@@ -318,25 +347,29 @@ function BoardCanvas({ issues, onOpenIssue }: { issues: IssueListItem[]; onOpenI
     <DndContext
       id="board"
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collisionDetection}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <MobileColumnNav columns={columns} scrollerRef={scrollerRef} />
-      <div
-        ref={scrollerRef}
-        className={cn(
-          "flex flex-1 items-start gap-3 overflow-x-auto p-4 max-sm:scrollbar-none sm:snap-none",
-          // Suspended mid-drag: dnd-kit's own auto-scroll drives scrollLeft to reveal an
-          // off-screen column, and mandatory snap fights a programmatic scroll at rest.
-          dragging ? "snap-none" : "snap-x snap-mandatory scroll-px-4",
-        )}
-      >
-        {STATUS_ORDER.map((status) => (
-          <BoardColumn key={status} status={status} issues={columns[status]} onOpenIssue={onOpenIssue} />
-        ))}
+      {/* Exactly the viewport below the 3rem top bar: the row's horizontal scrollbar stays on
+          screen instead of under the longest column, and each column scrolls on its own. */}
+      <div className="flex h-[calc(100svh-3rem)] flex-col">
+        <MobileColumnNav columns={columns} scrollerRef={scrollerRef} />
+        <div
+          ref={scrollerRef}
+          className={cn(
+            "flex min-h-0 flex-1 gap-3 overflow-x-auto p-4 max-sm:scrollbar-none sm:snap-none",
+            // Suspended mid-drag: dnd-kit's own auto-scroll drives scrollLeft to reveal an
+            // off-screen column, and mandatory snap fights a programmatic scroll at rest.
+            dragging ? "snap-none" : "snap-x snap-mandatory scroll-px-4",
+          )}
+        >
+          {STATUS_ORDER.map((status) => (
+            <BoardColumn key={status} status={status} issues={columns[status]} onOpenIssue={onOpenIssue} />
+          ))}
+        </div>
       </div>
       <DragOverlay>{activeIssue ? <BoardCardOverlay issue={activeIssue} /> : null}</DragOverlay>
     </DndContext>
