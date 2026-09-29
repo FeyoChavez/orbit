@@ -5,6 +5,7 @@ import { CommandMenuProvider } from "@/components/app-shell/command-menu";
 import { KeyboardShortcuts } from "@/components/app-shell/keyboard-shortcuts";
 import { TopBar } from "@/components/app-shell/top-bar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { CreateCycleProvider } from "@/features/cycles/components/create-cycle-dialog";
 import { IssueMutationsProvider } from "@/features/issues/components/issue-mutations";
 import { IssueWorkspaceProvider } from "@/features/issues/components/issue-workspace";
 import { getIssueOptions } from "@/features/issues/service";
@@ -25,22 +26,25 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {/* Optimistic issue edits, shared by every view and the command palette's status changes
             — one instance at this level instead of a separate one per view. */}
         <IssueMutationsProvider>
-          <CommandMenuProvider>
-            <KeyboardShortcuts />
-            <AppSidebar />
-            <SidebarInset className="min-w-0">
-              <TopBar
-                user={{
-                  name: user.name ?? null,
-                  email: user.email ?? null,
-                  image: user.image ?? null,
-                  githubLogin: user.githubLogin ?? null,
-                  role: user.role ?? null,
-                }}
-              />
-              <div className="flex flex-1 flex-col">{children}</div>
-            </SidebarInset>
-          </CommandMenuProvider>
+          {/* The create-cycle dialog (admins), opened from the Cycles page and the command palette. */}
+          <CreateCycleProvider>
+            <CommandMenuProvider>
+              <KeyboardShortcuts />
+              <AppSidebar />
+              <SidebarInset className="min-w-0">
+                <TopBar
+                  user={{
+                    name: user.name ?? null,
+                    email: user.email ?? null,
+                    image: user.image ?? null,
+                    githubLogin: user.githubLogin ?? null,
+                    role: user.role ?? null,
+                  }}
+                />
+                <div className="flex flex-1 flex-col">{children}</div>
+              </SidebarInset>
+            </CommandMenuProvider>
+          </CreateCycleProvider>
         </IssueMutationsProvider>
       </IssueWorkspaceProvider>
     </SidebarProvider>

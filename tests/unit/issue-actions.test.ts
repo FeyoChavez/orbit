@@ -11,11 +11,11 @@ const service = {
   updateIssue: vi.fn(),
   deleteIssue: vi.fn(),
   searchIssues: vi.fn(),
-  getIssueStatus: vi.fn(),
+  getIssueSummary: vi.fn(),
 };
 vi.mock("@/features/issues/service", () => service);
 
-const { deleteIssueAction, getIssueStatusAction, searchIssuesAction, updateIssueAction } = await import(
+const { deleteIssueAction, getIssueSummaryAction, searchIssuesAction, updateIssueAction } = await import(
   "@/features/issues/actions"
 );
 const { IssueNotFoundError } = await import("@/features/issues/errors");
@@ -87,21 +87,21 @@ describe("searchIssuesAction", () => {
   });
 });
 
-describe("getIssueStatusAction", () => {
+describe("getIssueSummaryAction", () => {
   beforeEach(() => requireUser.mockResolvedValue({ id: "u1", role: "MEMBER" }));
 
   it("rejects a malformed identifier before calling the service", async () => {
-    const result = await getIssueStatusAction({ identifier: "not-an-identifier" });
+    const result = await getIssueSummaryAction({ identifier: "not-an-identifier" });
     expect(result.ok).toBe(false);
-    expect(service.getIssueStatus).not.toHaveBeenCalled();
+    expect(service.getIssueSummary).not.toHaveBeenCalled();
   });
 
   it("passes a valid identifier to the service", async () => {
-    service.getIssueStatus.mockResolvedValue({ id: "i1", status: "TODO" });
+    service.getIssueSummary.mockResolvedValue({ id: "i1", status: "TODO", cycleId: null });
 
-    const result = await getIssueStatusAction({ identifier: "ENG-1" });
+    const result = await getIssueSummaryAction({ identifier: "ENG-1" });
 
-    expect(service.getIssueStatus).toHaveBeenCalledWith("ENG-1");
-    expect(result).toEqual({ ok: true, data: { id: "i1", status: "TODO" } });
+    expect(service.getIssueSummary).toHaveBeenCalledWith("ENG-1");
+    expect(result).toEqual({ ok: true, data: { id: "i1", status: "TODO", cycleId: null } });
   });
 });

@@ -1,18 +1,20 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
+import { CircleSlashIcon, IterationCwIcon, PlusIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { getIssueStatusAction, searchIssuesAction } from "@/features/issues/actions";
+import { useCreateCycle } from "@/features/cycles/components/create-cycle-dialog";
+import { formatCycleRange, sortCyclesByRelevance, todayUtc } from "@/features/cycles/domain";
+import { getIssueSummaryAction, searchIssuesAction } from "@/features/issues/actions";
 import { StatusIcon } from "@/features/issues/components/issue-icons";
 import { useIssueMutations } from "@/features/issues/components/issue-mutations";
 import { useIssueWorkspace } from "@/features/issues/components/issue-workspace";
 import { IDENTIFIER_PATTERN, STATUS_LABELS, STATUS_ORDER, type IssueStatus } from "@/features/issues/domain";
-import type { IssueSearchResult } from "@/features/issues/types";
+import type { CycleOption, IssueSearchResult, IssueSummary } from "@/features/issues/types";
 import { safeAction } from "@/lib/safe-action";
 
 import { NAV_ITEMS } from "./nav";
@@ -40,21 +42,35 @@ function matches(label: string, query: string) {
 }
 
 /**
+ * "Move to cycle" targets for the open issue: every cycle but its own, most relevant first.
+ * Past cycles only show up once the user types, to keep the list short.
+ */
+function paletteCycles(cycles: readonly CycleOption[], currentCycleId: string | null, query: string, today: string) {
+  const typing = query.trim() !== "";
+  return sortCyclesByRelevance(
+    cycles.filter((cycle) => cycle.id !== currentCycleId),
+    today,
+  ).filter((cycle) => (typing ? matches(`Move to cycle ${cycle.name}`, query) : cycle.phase !== "past"));
+}
+
+/**
  * Cmd/Ctrl+K palette (FR-12): create an issue, jump to one by identifier or title, navigate
- * views, and change the status of the open issue (when one is open, via `?issue=`).
+ * views, and change the status or cycle of the open issue (when one is open, via `?issue=`).
+ * Admins can also create a cycle (FR-11).
  */
 export function CommandMenuProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { openCreateIssue } = useIssueWorkspace();
+  const { openCreateIssue, options } = useIssueWorkspace();
   const { updateIssue } = useIssueMutations();
+  const { canCreateCycle, openCreateCycle } = useCreateCycle();
   const rawOpenIdentifier = searchParams.get("issue");
   const openIdentifier = rawOpenIdentifier && IDENTIFIER_PATTERN.test(rawOpenIdentifier) ? rawOpenIdentifier : null;
 
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<IssueSearchResult[]>([]);
-  const [openIssue, setOpenIssue] = useState<{ id: string; status: IssueStatus } | null>(null);
+  const [openIssue, setOpenIssue] = useState<IssueSummary | null>(null);
 
   const setOpen = useCallback((open: boolean) => {
     setIsOpen(open);
@@ -96,7 +112,8 @@ export function CommandMenuProvider({ children }: { children: React.ReactNode })
   }, [query]);
   const visibleResults = query.trim() ? results : [];
 
-  // Resolve the currently open issue's id and status, for "change status". An exact lookup, not
+  // Resolve the currently open issue's id, status and cycle, for "change status" and "move to
+  // cycle". An exact lookup, not
   // `searchIssues`'s `contains` match: a low identifier like ENG-1 is a substring of every
   // ENG-1x/ENG-100+ issue and would get pushed out of that search's 8-row cap. Same pattern as
   // the effects above: rendering guards on `isOpen && openIdentifier` itself instead of the
@@ -104,7 +121,7 @@ export function CommandMenuProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!isOpen || !openIdentifier) return;
     let cancelled = false;
-    void safeAction(() => getIssueStatusAction({ identifier: openIdentifier })).then((result) => {
+    void safeAction(() => getIssueSummaryAction({ identifier: openIdentifier })).then((result) => {
       if (cancelled) return;
       setOpenIssue(result.ok && result.data ? result.data : null);
     });
@@ -127,13 +144,27 @@ export function CommandMenuProvider({ children }: { children: React.ReactNode })
     [resolvedOpenIssue, run, updateIssue],
   );
 
+  const moveToCycle = useCallback(
+    (cycle: { id: string; name: string } | null) => {
+      if (!resolvedOpenIssue) return;
+      // Same optimistic path as the detail panel's cycle picker, so the change is logged (FR-09).
+      run(() => updateIssue(resolvedOpenIssue.id, { cycle }));
+    },
+    [resolvedOpenIssue, run, updateIssue],
+  );
+
   const value = useMemo(() => ({ open: () => setOpen(true) }), [setOpen]);
 
   const filteredNav = NAV_ITEMS.filter((item) => matches(item.title, query));
   const showCreate = matches("Create issue", query);
+  const showCreateCycle = canCreateCycle && matches("Create cycle", query);
   const statusOptions = resolvedOpenIssue
     ? STATUS_ORDER.filter((status) => status !== resolvedOpenIssue.status && matches(STATUS_LABELS[status], query))
     : [];
+  // The palette only renders once opened (client-side), so reading the clock here can't cause a hydration mismatch.
+  const today = todayUtc();
+  const cycleOptions = resolvedOpenIssue ? paletteCycles(options.cycles, resolvedOpenIssue.cycleId, query, today) : [];
+  const showRemoveFromCycle = resolvedOpenIssue?.cycleId != null && matches("Remove from cycle", query);
 
   return (
     <CommandMenuContext.Provider value={value}>
@@ -188,6 +219,45 @@ export function CommandMenuProvider({ children }: { children: React.ReactNode })
                       Change status to {STATUS_LABELS[status]}
                     </CommandItem>
                   ))}
+                </CommandGroup>
+              ) : null}
+
+              {cycleOptions.length > 0 || showRemoveFromCycle ? (
+                <CommandGroup heading="Move to cycle">
+                  {cycleOptions.map((cycle) => (
+                    <CommandItem
+                      key={cycle.id}
+                      value={`cycle-${cycle.id}`}
+                      onSelect={() => moveToCycle({ id: cycle.id, name: cycle.name })}
+                      className="gap-3 text-[13px]"
+                    >
+                      <IterationCwIcon className="text-muted-foreground" aria-hidden="true" />
+                      <span className="truncate">Move to {cycle.name}</span>
+                      <span className="ml-auto shrink-0 text-[12px] text-muted-foreground">
+                        {cycle.phase === "current" ? "Current · " : ""}
+                        {formatCycleRange(cycle, today)}
+                      </span>
+                    </CommandItem>
+                  ))}
+                  {showRemoveFromCycle ? (
+                    <CommandItem value="cycle-remove" onSelect={() => moveToCycle(null)} className="gap-3 text-[13px]">
+                      <CircleSlashIcon className="text-muted-foreground" aria-hidden="true" />
+                      Remove from cycle
+                    </CommandItem>
+                  ) : null}
+                </CommandGroup>
+              ) : null}
+
+              {showCreateCycle ? (
+                <CommandGroup heading="Cycle">
+                  <CommandItem
+                    value="create-cycle"
+                    onSelect={() => run(() => openCreateCycle())}
+                    className="gap-3 text-[13px]"
+                  >
+                    <PlusIcon className="text-muted-foreground" aria-hidden="true" />
+                    Create cycle
+                  </CommandItem>
                 </CommandGroup>
               ) : null}
 

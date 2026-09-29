@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addCommentSchema } from "@/features/comments/schemas";
-import { createIssueSchema, getIssueStatusSchema, searchIssuesSchema, updateIssueSchema } from "@/features/issues/schemas";
+import { createIssueSchema, getIssueSummarySchema, searchIssuesSchema, updateIssueSchema } from "@/features/issues/schemas";
 
 describe("createIssueSchema", () => {
   it("fills defaults for a title-only issue", () => {
@@ -79,16 +79,16 @@ describe("searchIssuesSchema", () => {
   });
 });
 
-describe("getIssueStatusSchema", () => {
+describe("getIssueSummarySchema", () => {
   it("accepts a well-formed identifier", () => {
-    expect(getIssueStatusSchema.parse({ identifier: "ENG-1" }).identifier).toBe("ENG-1");
+    expect(getIssueSummarySchema.parse({ identifier: "ENG-1" }).identifier).toBe("ENG-1");
   });
 
   it("rejects anything that is not an identifier, including a substring of one", () => {
-    expect(getIssueStatusSchema.safeParse({ identifier: "eng-1" }).success).toBe(false);
-    expect(getIssueStatusSchema.safeParse({ identifier: "ENG-" }).success).toBe(false);
-    expect(getIssueStatusSchema.safeParse({ identifier: "1" }).success).toBe(false);
-    expect(getIssueStatusSchema.safeParse({ identifier: "" }).success).toBe(false);
+    expect(getIssueSummarySchema.safeParse({ identifier: "eng-1" }).success).toBe(false);
+    expect(getIssueSummarySchema.safeParse({ identifier: "ENG-" }).success).toBe(false);
+    expect(getIssueSummarySchema.safeParse({ identifier: "1" }).success).toBe(false);
+    expect(getIssueSummarySchema.safeParse({ identifier: "" }).success).toBe(false);
   });
 });
 

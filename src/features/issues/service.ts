@@ -15,12 +15,18 @@ import {
   TEAM_KEY,
   toDateOnly,
   type IssueSnapshot,
-  type IssueStatus,
 } from "./domain";
 import { InvalidReferenceError, IssueNotFoundError } from "./errors";
 import { UNASSIGNED, type IssueFilters } from "./filters";
 import type { CreateIssueData, IssuePatch } from "./schemas";
-import type { IssueDetail, IssueListItem, IssueOptions, IssueSearchResult, UserOption } from "./types";
+import type {
+  IssueDetail,
+  IssueListItem,
+  IssueOptions,
+  IssueSearchResult,
+  IssueSummary,
+  UserOption,
+} from "./types";
 
 // ─── Shapes ──────────────────────────────────────────────
 
@@ -184,12 +190,23 @@ export async function searchIssues(query: string): Promise<IssueSearchResult[]> 
 }
 
 /**
- * Command palette "change status of the open issue" (FR-12): an exact identifier lookup.
+ * Command palette actions on the open issue (FR-12 status, FR-11 cycle): an exact identifier lookup.
  * `searchIssues`'s `contains` match and 8-row cap can't be reused here — a low-numbered
  * identifier like ENG-1 is a substring of every ENG-1x/ENG-100+ issue and would get pushed out.
  */
-export async function getIssueStatus(identifier: string): Promise<{ id: string; status: IssueStatus } | null> {
-  return db.issue.findUnique({ where: { identifier }, select: { id: true, status: true } });
+export async function getIssueSummary(identifier: string): Promise<IssueSummary | null> {
+  return db.issue.findUnique({ where: { identifier }, select: { id: true, status: true, cycleId: true } });
+}
+
+/** The issues of one cycle, in list order (FR-11 cycle page). */
+export async function listIssuesInCycle(cycleId: string): Promise<IssueListItem[]> {
+  const rows = await db.issue.findMany({
+    where: { team: { key: TEAM_KEY }, cycleId },
+    select: listSelect,
+    orderBy: [{ sortOrder: "asc" }, { number: "desc" }],
+    take: LIST_LIMIT,
+  });
+  return rows.map(toListItem);
 }
 
 /** Choices for the assignee, label and cycle pickers. Deduplicated per request. */
