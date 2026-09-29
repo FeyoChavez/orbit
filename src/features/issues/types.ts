@@ -1,6 +1,6 @@
 // Serializable view models passed from server components to client components.
 // Dates are ISO strings; calendar dates (dueDate) are YYYY-MM-DD.
-import type { ActivityType } from "@/generated/prisma/enums";
+import type { ActivityType, PullRequestState } from "@/generated/prisma/enums";
 
 import type { IssuePriority, IssueStatus } from "./domain";
 
@@ -53,7 +53,17 @@ export type IssueDetail = IssueListItem & {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  pullRequests: LinkedPullRequest[];
   timeline: TimelineEntry[];
+};
+
+/** A pull request linked by the GitHub webhook (FR-15). `repo` is "owner/name". */
+export type LinkedPullRequest = {
+  id: string;
+  repo: string;
+  number: number;
+  url: string;
+  state: PullRequestState;
 };
 
 export type TimelineEntry =
@@ -68,4 +78,6 @@ export type TimelineEntry =
       field: string | null;
       fromValue: string | null;
       toValue: string | null;
+      /** The pull request behind a GitHub change. */
+      pullRequest: Pick<LinkedPullRequest, "repo" | "number" | "url"> | null;
     };

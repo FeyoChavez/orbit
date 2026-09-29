@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { LinkedPullRequests } from "@/features/github/components/linked-pull-requests";
 import { useModKey } from "@/hooks/use-mod-key";
 import { safeAction } from "@/lib/safe-action";
 
@@ -294,6 +295,8 @@ function IssueProperties({ issue }: { issue: IssueDetail }) {
           />
         </button>
       </div>
+
+      <LinkedPullRequests pullRequests={issue.pullRequests} />
 
       <dl className="mt-3 grid grid-cols-[76px_1fr] gap-x-1 gap-y-1.5 border-t border-border/70 px-1 pt-3 text-[12px]">
         <dt className="text-muted-foreground">Created by</dt>

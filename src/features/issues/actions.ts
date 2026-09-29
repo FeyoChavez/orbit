@@ -1,10 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { actionError, ok, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth";
 
+import { revalidateIssueViews } from "./revalidate";
 import {
   createIssueSchema,
   deleteIssueSchema,
@@ -16,14 +15,6 @@ import {
 } from "./schemas";
 import { createIssue, deleteIssue, getIssueSummary, searchIssues, updateIssue } from "./service";
 import type { IssueSearchResult, IssueSummary } from "./types";
-
-/** Every view that shows issue data, including cycle progress (FR-11) and insights (FR-16). */
-function revalidateIssueViews() {
-  revalidatePath("/issues");
-  revalidatePath("/board");
-  revalidatePath("/cycles", "layout");
-  revalidatePath("/insights");
-}
 
 export async function createIssueAction(input: CreateIssueInput): Promise<ActionResult<{ identifier: string }>> {
   const user = await requireUser();

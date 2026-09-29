@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { recordFieldChanges, recordIssueCreated } from "@/features/activity/service";
+import { recordFieldChanges, recordIssueCreated, type ActivitySource } from "@/features/activity/service";
 import { mergeTimeline } from "@/features/activity/timeline";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -136,7 +136,12 @@ export async function getIssueDetail(identifier: string): Promise<IssueDetail | 
           toValue: true,
           createdAt: true,
           actor: { select: userSelect },
+          pullRequest: { select: { repo: true, number: true, url: true } },
         },
+      },
+      pullRequests: {
+        select: { id: true, repo: true, number: true, url: true, state: true },
+        orderBy: { createdAt: "desc" },
       },
     },
   });
@@ -149,6 +154,7 @@ export async function getIssueDetail(identifier: string): Promise<IssueDetail | 
     completedAt: row.completedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    pullRequests: row.pullRequests,
     timeline: mergeTimeline([
       ...row.comments.map((comment) => ({
         kind: "comment" as const,
@@ -166,6 +172,7 @@ export async function getIssueDetail(identifier: string): Promise<IssueDetail | 
         field: activity.field,
         fromValue: activity.fromValue,
         toValue: activity.toValue,
+        pullRequest: activity.pullRequest,
       })),
     ]),
   };
@@ -310,101 +317,113 @@ export async function createIssue(actorId: string, input: CreateIssueData) {
  * The issue row is locked first so concurrent edits log accurate "from" values.
  */
 export async function updateIssue(actorId: string | null, issueId: string, patch: IssuePatch) {
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM issues WHERE id = ${issueId} FOR UPDATE`;
-    const before = await tx.issue.findUnique({
-      where: { id: issueId },
-      select: {
-        teamId: true,
-        identifier: true,
-        title: true,
-        description: true,
-        status: true,
-        priority: true,
-        estimate: true,
-        dueDate: true,
-        completedAt: true,
-        assignee: { select: { id: true, name: true, githubLogin: true } },
-        cycle: { select: { id: true, name: true } },
-        labels: { select: { label: { select: { id: true, name: true } } } },
-      },
-    });
-    if (!before) throw new IssueNotFoundError();
+  return db.$transaction((tx) => applyIssuePatch(tx, actorId, issueId, patch));
+}
 
-    const refs = await resolveReferences(tx, before.teamId, patch);
-    const current: IssueSnapshot = {
-      title: before.title,
-      description: before.description,
-      status: before.status,
-      priority: before.priority,
-      estimate: before.estimate,
-      dueDate: toDateOnly(before.dueDate),
-      assignee: before.assignee && {
-        id: before.assignee.id,
-        name: before.assignee.name ?? before.assignee.githubLogin ?? "Unknown user",
-      },
-      cycle: before.cycle,
-      labels: before.labels.map(({ label }) => label),
-    };
-    const next: IssueSnapshot = {
-      title: patch.title ?? current.title,
-      description: patch.description !== undefined ? patch.description : current.description,
-      status: patch.status ?? current.status,
-      priority: patch.priority ?? current.priority,
-      estimate: patch.estimate !== undefined ? patch.estimate : current.estimate,
-      dueDate: patch.dueDate !== undefined ? patch.dueDate : current.dueDate,
-      assignee: refs.assignee !== undefined ? refs.assignee : current.assignee,
-      cycle: refs.cycle !== undefined ? refs.cycle : current.cycle,
-      labels: refs.labels ?? current.labels,
-    };
-
-    const changes = diffIssue(current, next);
-    const reordering = patch.sortOrder !== undefined;
-    if (changes.length === 0 && !reordering) return { identifier: before.identifier, changed: false };
-
-    const data: Prisma.IssueUncheckedUpdateInput = {};
-    // The client computes the midpoint (ADR-7) from the neighbors it last saw and the server
-    // writes it as given, trusting the FOR UPDATE lock above to serialize concurrent moves of
-    // *this* row. Two different rows dropped into the same gap at once can still compute
-    // overlapping values — acceptable for single-team MVP usage, not reconciled server-side.
-    if (reordering) data.sortOrder = patch.sortOrder;
-    for (const { field } of changes) {
-      switch (field) {
-        case "title":
-          data.title = next.title;
-          break;
-        case "description":
-          data.description = next.description;
-          break;
-        case "priority":
-          data.priority = next.priority;
-          break;
-        case "estimate":
-          data.estimate = next.estimate;
-          break;
-        case "status":
-          data.status = next.status;
-          data.completedAt = completedAtAfterTransition(current.status, next.status, before.completedAt, new Date());
-          break;
-        case "dueDate":
-          data.dueDate = fromDateOnly(next.dueDate);
-          break;
-        case "assignee":
-          data.assigneeId = next.assignee?.id ?? null;
-          break;
-        case "cycle":
-          data.cycleId = next.cycle?.id ?? null;
-          break;
-        case "labels":
-          data.labels = { deleteMany: {}, create: next.labels.map((label) => ({ labelId: label.id })) };
-          break;
-      }
-    }
-
-    await tx.issue.update({ where: { id: issueId }, data });
-    await recordFieldChanges(tx, issueId, actorId, changes);
-    return { identifier: before.identifier, changed: true };
+/**
+ * `updateIssue` inside a caller's transaction, for services that change several things atomically
+ * (the GitHub webhook, FR-15). `source` is stored on the activity rows it writes.
+ */
+export async function applyIssuePatch(
+  tx: Prisma.TransactionClient,
+  actorId: string | null,
+  issueId: string,
+  patch: IssuePatch,
+  source?: ActivitySource,
+) {
+  await tx.$queryRaw`SELECT 1 FROM issues WHERE id = ${issueId} FOR UPDATE`;
+  const before = await tx.issue.findUnique({
+    where: { id: issueId },
+    select: {
+      teamId: true,
+      identifier: true,
+      title: true,
+      description: true,
+      status: true,
+      priority: true,
+      estimate: true,
+      dueDate: true,
+      completedAt: true,
+      assignee: { select: { id: true, name: true, githubLogin: true } },
+      cycle: { select: { id: true, name: true } },
+      labels: { select: { label: { select: { id: true, name: true } } } },
+    },
   });
+  if (!before) throw new IssueNotFoundError();
+
+  const refs = await resolveReferences(tx, before.teamId, patch);
+  const current: IssueSnapshot = {
+    title: before.title,
+    description: before.description,
+    status: before.status,
+    priority: before.priority,
+    estimate: before.estimate,
+    dueDate: toDateOnly(before.dueDate),
+    assignee: before.assignee && {
+      id: before.assignee.id,
+      name: before.assignee.name ?? before.assignee.githubLogin ?? "Unknown user",
+    },
+    cycle: before.cycle,
+    labels: before.labels.map(({ label }) => label),
+  };
+  const next: IssueSnapshot = {
+    title: patch.title ?? current.title,
+    description: patch.description !== undefined ? patch.description : current.description,
+    status: patch.status ?? current.status,
+    priority: patch.priority ?? current.priority,
+    estimate: patch.estimate !== undefined ? patch.estimate : current.estimate,
+    dueDate: patch.dueDate !== undefined ? patch.dueDate : current.dueDate,
+    assignee: refs.assignee !== undefined ? refs.assignee : current.assignee,
+    cycle: refs.cycle !== undefined ? refs.cycle : current.cycle,
+    labels: refs.labels ?? current.labels,
+  };
+
+  const changes = diffIssue(current, next);
+  const reordering = patch.sortOrder !== undefined;
+  if (changes.length === 0 && !reordering) return { identifier: before.identifier, changed: false };
+
+  const data: Prisma.IssueUncheckedUpdateInput = {};
+  // The client computes the midpoint (ADR-7) from the neighbors it last saw and the server
+  // writes it as given, trusting the FOR UPDATE lock above to serialize concurrent moves of
+  // *this* row. Two different rows dropped into the same gap at once can still compute
+  // overlapping values — acceptable for single-team MVP usage, not reconciled server-side.
+  if (reordering) data.sortOrder = patch.sortOrder;
+  for (const { field } of changes) {
+    switch (field) {
+      case "title":
+        data.title = next.title;
+        break;
+      case "description":
+        data.description = next.description;
+        break;
+      case "priority":
+        data.priority = next.priority;
+        break;
+      case "estimate":
+        data.estimate = next.estimate;
+        break;
+      case "status":
+        data.status = next.status;
+        data.completedAt = completedAtAfterTransition(current.status, next.status, before.completedAt, new Date());
+        break;
+      case "dueDate":
+        data.dueDate = fromDateOnly(next.dueDate);
+        break;
+      case "assignee":
+        data.assigneeId = next.assignee?.id ?? null;
+        break;
+      case "cycle":
+        data.cycleId = next.cycle?.id ?? null;
+        break;
+      case "labels":
+        data.labels = { deleteMany: {}, create: next.labels.map((label) => ({ labelId: label.id })) };
+        break;
+    }
+  }
+
+  await tx.issue.update({ where: { id: issueId }, data });
+  await recordFieldChanges(tx, issueId, actorId, changes, source);
+  return { identifier: before.identifier, changed: true };
 }
 
 export async function deleteIssue(issueId: string) {
