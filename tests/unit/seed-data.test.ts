@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cyclePhase, rangesOverlap } from "@/features/cycles/domain";
+import { startOfUtcWeek } from "@/features/insights/domain";
 import { ESTIMATE_OPTIONS, STATUS_ORDER } from "@/features/issues/domain";
 
 import { buildSeedPlan, LABELS, MEMBERS, type IssuePlan } from "../../prisma/seed-data";
@@ -22,8 +23,9 @@ function plusDays(date: string, days: number) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-// Just after midnight, midday and just before midnight UTC: the plan must hold at any time of day.
-const RUN_TIMES = ["2026-09-29T00:00:30Z", "2026-09-29T12:00:00Z", "2026-12-31T23:59:30Z"].map((iso) => new Date(iso));
+// Just after midnight (a Monday, the start of an Insights week, and a Tuesday), midday and just
+// before midnight UTC: the plan must hold at any time of day.
+const RUN_TIMES = ["2026-09-28T00:00:30Z", "2026-09-29T00:00:30Z", "2026-09-29T12:00:00Z", "2026-12-31T23:59:30Z"].map((iso) => new Date(iso));
 
 describe.each(RUN_TIMES)("buildSeedPlan at %s", (now) => {
   const plan = buildSeedPlan(now);
@@ -44,6 +46,12 @@ describe.each(RUN_TIMES)("buildSeedPlan at %s", (now) => {
     expect(new Set(overdue.map((issue) => issue.status)).size).toBeGreaterThan(1);
     expect(new Set(overdue.map((issue) => issue.assignee)).size).toBeGreaterThan(1);
     expect(new Set(atRisk.map((issue) => issue.assignee)).size).toBeGreaterThan(1);
+  });
+
+  it("completes some issues in the current week, so Insights never shows an empty week", () => {
+    const weekStart = startOfUtcWeek(now).getTime();
+    const thisWeek = plan.issues.filter((issue) => issue.completedAt && issue.completedAt.getTime() >= weekStart);
+    expect(thisWeek.length).toBeGreaterThanOrEqual(2);
   });
 
   it("gives some Done issues a past due date too", () => {

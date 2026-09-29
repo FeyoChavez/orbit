@@ -72,6 +72,8 @@ type IssueSpec = {
   started?: number;
   review?: number;
   done?: number;
+  /** Done earlier today instead of on a day offset, so the current week in Insights is never empty. */
+  doneHoursAgo?: number;
   canceled?: number;
   /** Calendar-day offset from today; null = no due date. */
   due?: number | null;
@@ -305,7 +307,7 @@ const ISSUES: IssueSpec[] = [
   },
   { n: 35, title: "Verify X-Hub-Signature-256 with a timing-safe comparison", status: "DONE", priority: "URGENT", estimate: 2, labels: ["Backend"], assignee: "sam", cycle: 2, created: -9.2, started: -4.5, done: -3.4 },
   { n: 36, title: "Idempotent webhook deliveries", description: "Record `X-GitHub-Delivery` in the same transaction as the changes.", status: "DONE", priority: "HIGH", estimate: 2, labels: ["Backend"], assignee: "sam", cycle: 2, created: -9.2, started: -4.4, done: -3.3 },
-  { n: 37, title: "Linked pull requests in the issue panel", status: "DONE", priority: "MEDIUM", estimate: 2, labels: ["Frontend", "Feature"], assignee: "diego", cycle: 2, created: -9.1, started: -3.6, done: -2.5 },
+  { n: 37, title: "Linked pull requests in the issue panel", status: "DONE", priority: "MEDIUM", estimate: 2, labels: ["Frontend", "Feature"], assignee: "diego", cycle: 2, created: -9.1, started: -3.6, doneHoursAgo: 5 },
   {
     n: 38,
     title: "Approve npm install scripts for Vercel builds",
@@ -323,7 +325,7 @@ const ISSUES: IssueSpec[] = [
     done: -2.05,
     pr: { number: 9, viaGitHub: true },
   },
-  { n: 39, title: "Deploy to Vercel with production environment variables", status: "DONE", priority: "HIGH", estimate: 2, labels: ["Infra"], assignee: "maya", cycle: 2, created: -9.1, started: -2.6, done: -1.7 },
+  { n: 39, title: "Deploy to Vercel with production environment variables", status: "DONE", priority: "HIGH", estimate: 2, labels: ["Infra"], assignee: "maya", cycle: 2, created: -9.1, started: -2.6, doneHoursAgo: 3 },
   {
     n: 40,
     title: "Webhook: lock issues before link rows",
@@ -500,6 +502,9 @@ export function buildSeedPlan(now: Date): SeedPlan {
   const midnight = fromDateOnly(today)!.getTime();
   // Offsets are negative, so every timestamp lands before today's UTC midnight, i.e. in the past.
   const at = (days: number) => new Date(midnight + days * DAY_MS);
+  // "N hours ago", but never before today's midnight: still today, still in the past.
+  const elapsedToday = (now.getTime() - midnight) / DAY_MS;
+  const hoursAgo = (hours: number) => Math.max(0, elapsedToday - hours / 24);
 
   const cycles = CYCLES.map((cycle) => ({
     number: cycle.number,
@@ -516,7 +521,8 @@ export function buildSeedPlan(now: Date): SeedPlan {
       log({ at: at(days), actor, type: "FIELD_CHANGED", field: "status", fromValue: from, toValue: to, viaPullRequest });
 
     // Each lifecycle step defaults from the next one, so specs only give the dates that matter.
-    const done = spec.status === "DONE" ? spec.done : undefined;
+    const done =
+      spec.status !== "DONE" ? undefined : spec.doneHoursAgo !== undefined ? hoursAgo(spec.doneHoursAgo) : spec.done;
     const review = spec.review ?? (done !== undefined ? done - 0.15 : undefined);
     const started = spec.started ?? (review !== undefined ? review - 1 : undefined);
     const viaGitHub = spec.pr?.viaGitHub ?? false;
