@@ -5,8 +5,18 @@ import { revalidatePath } from "next/cache";
 import { actionError, ok, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth";
 
-import { createIssueSchema, deleteIssueSchema, updateIssueSchema, type CreateIssueInput, type IssuePatchInput } from "./schemas";
-import { createIssue, deleteIssue, updateIssue } from "./service";
+import type { IssueStatus } from "./domain";
+import {
+  createIssueSchema,
+  deleteIssueSchema,
+  getIssueStatusSchema,
+  searchIssuesSchema,
+  updateIssueSchema,
+  type CreateIssueInput,
+  type IssuePatchInput,
+} from "./schemas";
+import { createIssue, deleteIssue, getIssueStatus, searchIssues, updateIssue } from "./service";
+import type { IssueSearchResult } from "./types";
 
 function revalidateIssueViews() {
   revalidatePath("/issues");
@@ -33,6 +43,28 @@ export async function updateIssueAction(input: { id: string; patch: IssuePatchIn
     return ok();
   } catch (error) {
     return actionError("issues.update", error);
+  }
+}
+
+export async function searchIssuesAction(input: { q: string }): Promise<ActionResult<IssueSearchResult[]>> {
+  await requireUser();
+  try {
+    const { q } = searchIssuesSchema.parse(input);
+    return ok(await searchIssues(q));
+  } catch (error) {
+    return actionError("issues.search", error);
+  }
+}
+
+export async function getIssueStatusAction(
+  input: { identifier: string },
+): Promise<ActionResult<{ id: string; status: IssueStatus } | null>> {
+  await requireUser();
+  try {
+    const { identifier } = getIssueStatusSchema.parse(input);
+    return ok(await getIssueStatus(identifier));
+  } catch (error) {
+    return actionError("issues.getStatus", error);
   }
 }
 

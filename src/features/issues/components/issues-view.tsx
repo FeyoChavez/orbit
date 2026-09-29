@@ -7,7 +7,6 @@ import { buildIssuesQuery, EMPTY_FILTERS, type IssueFilters } from "../filters";
 import type { IssueDetail, IssueListItem } from "../types";
 import { IssueDetailSheet } from "./issue-detail-sheet";
 import { IssueList } from "./issue-list";
-import { IssueMutationsProvider } from "./issue-mutations";
 import { IssuesToolbar } from "./issues-toolbar";
 
 /**
@@ -59,7 +58,7 @@ export function IssuesView({
   );
 
   return (
-    <IssueMutationsProvider>
+    <>
       <IssuesToolbar filters={optimisticFilters} onFiltersChange={setFilters} total={issues.length} />
       <IssueList
         issues={issues}
@@ -75,6 +74,6 @@ export function IssuesView({
         detail={detail}
         onClose={() => openIssue(null)}
       />
-    </IssueMutationsProvider>
+    </>
   );
 }

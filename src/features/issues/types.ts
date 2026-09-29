@@ -21,6 +21,14 @@ export type IssueOptions = {
   cycles: CycleOption[];
 };
 
+/** Minimal shape for command palette search results (FR-12). */
+export type IssueSearchResult = {
+  id: string;
+  identifier: string;
+  title: string;
+  status: IssueStatus;
+};
+
 export type IssueListItem = {
   id: string;
   identifier: string;

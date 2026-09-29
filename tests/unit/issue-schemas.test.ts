@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addCommentSchema } from "@/features/comments/schemas";
-import { createIssueSchema, updateIssueSchema } from "@/features/issues/schemas";
+import { createIssueSchema, getIssueStatusSchema, searchIssuesSchema, updateIssueSchema } from "@/features/issues/schemas";
 
 describe("createIssueSchema", () => {
   it("fills defaults for a title-only issue", () => {
@@ -68,6 +68,27 @@ describe("updateIssueSchema", () => {
   it("rejects a non-finite sortOrder", () => {
     expect(updateIssueSchema.safeParse({ id: "i1", patch: { sortOrder: Infinity } }).success).toBe(false);
     expect(updateIssueSchema.safeParse({ id: "i1", patch: { sortOrder: NaN } }).success).toBe(false);
+  });
+});
+
+describe("searchIssuesSchema", () => {
+  it("trims and requires a non-blank query", () => {
+    expect(searchIssuesSchema.parse({ q: "  eng-1  " }).q).toBe("eng-1");
+    expect(searchIssuesSchema.safeParse({ q: "   " }).success).toBe(false);
+    expect(searchIssuesSchema.safeParse({ q: "x".repeat(201) }).success).toBe(false);
+  });
+});
+
+describe("getIssueStatusSchema", () => {
+  it("accepts a well-formed identifier", () => {
+    expect(getIssueStatusSchema.parse({ identifier: "ENG-1" }).identifier).toBe("ENG-1");
+  });
+
+  it("rejects anything that is not an identifier, including a substring of one", () => {
+    expect(getIssueStatusSchema.safeParse({ identifier: "eng-1" }).success).toBe(false);
+    expect(getIssueStatusSchema.safeParse({ identifier: "ENG-" }).success).toBe(false);
+    expect(getIssueStatusSchema.safeParse({ identifier: "1" }).success).toBe(false);
+    expect(getIssueStatusSchema.safeParse({ identifier: "" }).success).toBe(false);
   });
 });
 

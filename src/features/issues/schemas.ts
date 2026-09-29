@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { IssuePriority, IssueStatus } from "./domain";
+import { IDENTIFIER_PATTERN, IssuePriority, IssueStatus } from "./domain";
 
 const id = z.string().trim().min(1).max(64);
 
@@ -62,3 +62,7 @@ export type IssuePatch = z.output<typeof issuePatchSchema>;
 export const updateIssueSchema = z.object({ id, patch: issuePatchSchema });
 
 export const deleteIssueSchema = z.object({ id });
+
+export const searchIssuesSchema = z.object({ q: z.string().trim().min(1).max(200) });
+
+export const getIssueStatusSchema = z.object({ identifier: z.string().regex(IDENTIFIER_PATTERN) });
