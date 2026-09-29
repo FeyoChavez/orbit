@@ -204,8 +204,10 @@ export function IssueList({
   }
 
   return (
+    // `isolate` contains the rows' z-10 icon buttons so they don't paint above the sticky
+    // header/toolbar, which are siblings (not ancestors) sharing the same stacking context.
     <div
-      className={cn("flex flex-col transition-opacity duration-150", isFiltering && "opacity-60")}
+      className={cn("isolate flex flex-col transition-opacity duration-150", isFiltering && "opacity-60")}
       aria-busy={isFiltering}
     >
       {groups.map((group) => {
