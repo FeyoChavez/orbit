@@ -108,9 +108,9 @@ docs/    requirements.md  decision-log.md
 
 ## Reserved issues — do NOT implement unless explicitly asked
 
-ENG-51 (cycle burndown chart), ENG-52 (AI effort estimate), ENG-53 (overdue and at-risk indicators)
-are reserved for the live demo. They exist in the seed data as `Todo`. Do not build them, stub them,
-or add code "in preparation" for them.
+ENG-51 (cycle burndown chart), ENG-52 (AI effort estimate) and ENG-53 (overdue and at-risk indicators)
+exist in the seed data as `Todo`. ENG-53 is reserved for the live demo. Do not build any of them,
+stub them, or add code "in preparation" for them.
 
 ## When unsure
 

@@ -45,15 +45,17 @@ Sign-in is restricted to an allowlist of GitHub usernames (env var `ALLOWED_GITH
 | FR-17 | **Theme** | Light, dark and system themes. |
 | FR-18 | **Seed data** | A seed script loads a realistic dataset: the actual backlog used to build Orbit, three cycles, labels and team members. |
 
-## 4. Reserved for the live demo (NOT part of the MVP build)
+## 4. Reserved issues (NOT part of the MVP build)
 
 These issues are created in the seed data with status `Todo`. They must **not** be implemented on `main` before the presentation.
 
+**ENG-53 is the live demo change.** ENG-51 and ENG-52 stay in the backlog so the board looks like a real project.
+
 | ID | Issue | Acceptance criteria |
 |---|---|---|
-| ENG-51 | **Cycle burndown chart** | The cycle page shows a burndown chart (remaining points per day vs. ideal line) for the selected cycle. |
-| ENG-52 | **AI effort estimate** | In the issue detail, a "Suggest estimate" button calls the Claude API server-side and returns a suggested point value (1, 2, 3, 5, 8) with a one-sentence rationale. The suggestion is only applied when the user accepts it. The API key never reaches the client. |
-| ENG-53 | **Overdue and at-risk indicators** | Issues past their due date show an "Overdue" badge; issues due within 2 days and not `In Review`/`Done` show "At risk". The list view gains an "Overdue" filter. |
+| **ENG-53** | **Overdue and at-risk indicators** (live demo) | 1. An issue whose due date is before today and whose status is not `Done` or `Canceled` shows a red "Overdue" badge. 2. An issue due today or within the next 2 days, and not `In Review`, `Done` or `Canceled`, shows an amber "At risk" badge. 3. Badges appear on list rows, board cards and the issue detail header. 4. The list view has an "Overdue" filter chip that shows only overdue issues and is reflected in the URL. 5. The state is derived from the due date and status — nothing new is stored in the database. |
+| ENG-51 | Cycle burndown chart (backlog) | The cycle page shows a burndown chart (remaining points per day vs. ideal line). |
+| ENG-52 | AI effort estimate (backlog) | A "Suggest estimate" button returns a suggested point value with a rationale, applied only when the user accepts it. |
 
 ## 5. Non-functional requirements
 
