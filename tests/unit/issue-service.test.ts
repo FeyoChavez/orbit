@@ -120,6 +120,27 @@ describe("updateIssue", () => {
     expect(result.changed).toBe(false);
   });
 
+  it("persists a reorder alone in one row update, with no activity logged (FR-07, ADR-7)", async () => {
+    const result = await updateIssue("u1", "i7", { sortOrder: 2.5 });
+
+    expect(tx.issue.update).toHaveBeenCalledOnce();
+    expect(tx.issue.update).toHaveBeenCalledWith({ where: { id: "i7" }, data: { sortOrder: 2.5 } });
+    expect(tx.activity.createMany).not.toHaveBeenCalled();
+    expect(result.changed).toBe(true);
+  });
+
+  it("combines a reorder with a status change in the same row update", async () => {
+    await updateIssue("u1", "i7", { sortOrder: -1, status: "DONE" });
+
+    const { data } = tx.issue.update.mock.calls[0][0];
+    expect(data.sortOrder).toBe(-1);
+    expect(data.status).toBe("DONE");
+    expect(data.completedAt).toBeInstanceOf(Date);
+    expect(tx.activity.createMany).toHaveBeenCalledWith({
+      data: [{ issueId: "i7", actorId: "u1", type: "FIELD_CHANGED", field: "status", fromValue: "TODO", toValue: "DONE" }],
+    });
+  });
+
   it("replaces labels and records their names", async () => {
     tx.label.findMany.mockResolvedValue([{ id: "l2", name: "Frontend" }]);
     await updateIssue("u1", "i7", { labelIds: ["l2"] });

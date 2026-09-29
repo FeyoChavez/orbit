@@ -60,6 +60,15 @@ describe("updateIssueSchema", () => {
   it("does not allow blanking the title", () => {
     expect(updateIssueSchema.safeParse({ id: "i1", patch: { title: " " } }).success).toBe(false);
   });
+
+  it("accepts a sortOrder patch, including negative and fractional values", () => {
+    expect(updateIssueSchema.parse({ id: "i1", patch: { sortOrder: -0.5 } }).patch).toEqual({ sortOrder: -0.5 });
+  });
+
+  it("rejects a non-finite sortOrder", () => {
+    expect(updateIssueSchema.safeParse({ id: "i1", patch: { sortOrder: Infinity } }).success).toBe(false);
+    expect(updateIssueSchema.safeParse({ id: "i1", patch: { sortOrder: NaN } }).success).toBe(false);
+  });
 });
 
 describe("addCommentSchema", () => {

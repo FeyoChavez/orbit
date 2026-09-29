@@ -50,6 +50,7 @@ export const issuePatchSchema = z
     estimate,
     cycleId: id.nullable(),
     dueDate: dateOnly.nullable(),
+    sortOrder: z.number().finite(),
   })
   .partial()
   .strict()

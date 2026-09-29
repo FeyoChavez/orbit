@@ -113,6 +113,20 @@ export function completedAtAfterTransition(
   return now;
 }
 
+// ─── Board ordering (FR-07, ADR-7) ───────────────────────
+
+/**
+ * `sortOrder` for an item dropped between `prevSortOrder` (the item above, or null at the top
+ * of the column) and `nextSortOrder` (the item below, or null at the bottom). One row update
+ * per move: every other row keeps its existing `sortOrder`.
+ */
+export function midpointSortOrder(prevSortOrder: number | null, nextSortOrder: number | null): number {
+  if (prevSortOrder === null && nextSortOrder === null) return 0;
+  if (prevSortOrder === null) return nextSortOrder! - 1;
+  if (nextSortOrder === null) return prevSortOrder + 1;
+  return (prevSortOrder + nextSortOrder) / 2;
+}
+
 // ─── Git branch name (FR-14) ─────────────────────────────
 
 export const BRANCH_SLUG_MAX_LENGTH = 40;

@@ -16,6 +16,7 @@ export type IssueFieldUpdate = Partial<{
   status: IssueDetail["status"];
   priority: IssueDetail["priority"];
   estimate: number | null;
+  sortOrder: number;
   dueDate: string | null;
   assignee: UserOption | null;
   cycle: Pick<CycleOption, "id" | "name"> | null;
