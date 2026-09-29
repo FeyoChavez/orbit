@@ -8,8 +8,8 @@ import { requireUser } from "@/lib/auth";
 export const metadata: Metadata = { title: "Insights" };
 
 export default async function InsightsPage() {
-  await requireUser();
+  const user = await requireUser();
   const now = new Date();
   const insights = await getInsights(now);
-  return <InsightsView insights={insights} today={todayUtc(now)} />;
+  return <InsightsView insights={insights} today={todayUtc(now)} canPlanCycle={user.role === "ADMIN"} />;
 }

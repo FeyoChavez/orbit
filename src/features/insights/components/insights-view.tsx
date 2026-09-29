@@ -41,7 +41,16 @@ function StatTile({ label, value, hint }: { label: string; value: React.ReactNod
   );
 }
 
-function CurrentCycleTile({ cycle, today }: { cycle: Insights["currentCycle"]; today: string }) {
+function CurrentCycleTile({
+  cycle,
+  today,
+  canPlanCycle,
+}: {
+  cycle: Insights["currentCycle"];
+  today: string;
+  /** Only admins can create cycles; members get a plain link to the cycles page. */
+  canPlanCycle: boolean;
+}) {
   if (!cycle) {
     return (
       <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-border p-4">
@@ -54,7 +63,7 @@ function CurrentCycleTile({ cycle, today }: { cycle: Insights["currentCycle"]; t
           href="/cycles"
           className="mt-auto flex w-fit items-center gap-1 rounded text-[12px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          Plan a cycle
+          {canPlanCycle ? "Plan a cycle" : "View cycles"}
           <ArrowRightIcon className="size-3" aria-hidden="true" />
         </Link>
       </div>
@@ -91,7 +100,15 @@ function CurrentCycleTile({ cycle, today }: { cycle: Insights["currentCycle"]; t
   );
 }
 
-export function InsightsView({ insights, today }: { insights: Insights; today: string }) {
+export function InsightsView({
+  insights,
+  today,
+  canPlanCycle,
+}: {
+  insights: Insights;
+  today: string;
+  canPlanCycle: boolean;
+}) {
   const { byStatus, throughput, currentCycle } = insights;
   const total = byStatus.reduce((sum, row) => sum + row.count, 0);
 
@@ -113,7 +130,7 @@ export function InsightsView({ insights, today }: { insights: Insights; today: s
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-5 sm:px-6">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <CurrentCycleTile cycle={currentCycle} today={today} />
+        <CurrentCycleTile cycle={currentCycle} today={today} canPlanCycle={canPlanCycle} />
         <StatTile
           label={`Completed · last ${THROUGHPUT_WEEKS} weeks`}
           value={completedInWindow}

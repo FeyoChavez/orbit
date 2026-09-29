@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { fromDateOnly, TEAM_KEY, toDateOnly } from "@/features/issues/domain";
 import { listIssuesInCycle } from "@/features/issues/service";
 import { db } from "@/lib/db";
@@ -27,12 +29,13 @@ export async function listCycles(): Promise<CycleSummary[]> {
   return rows.map(({ issues, ...cycle }) => ({ ...cycle, ...toDates(cycle), progress: cycleProgress(issues) }));
 }
 
-export async function getCycle(id: string): Promise<CycleDetail | null> {
+/** Deduplicated per request: the cycle page and its `generateMetadata` share one lookup. */
+export const getCycle = cache(async (id: string): Promise<CycleDetail | null> => {
   const cycle = await db.cycle.findFirst({ where: { id, team: { key: TEAM_KEY } }, select: cycleSelect });
   if (!cycle) return null;
   const issues = await listIssuesInCycle(cycle.id);
   return { ...cycle, ...toDates(cycle), progress: cycleProgress(issues), issues };
-}
+});
 
 // ─── Writes ──────────────────────────────────────────────
 
