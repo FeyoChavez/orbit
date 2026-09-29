@@ -22,7 +22,7 @@ import type { IssueDetail, IssueListItem } from "../types";
 import { BoardCardOverlay } from "./board-card";
 import { BoardColumn } from "./board-column";
 import { IssueDetailSheet } from "./issue-detail-sheet";
-import { IssueMutationsProvider, useIssueMutations } from "./issue-mutations";
+import { useIssueMutations } from "./issue-mutations";
 
 const POLL_INTERVAL_MS = 5_000; // ADR-6: board refetches for freshness
 
@@ -216,7 +216,7 @@ export function BoardView({
   );
 
   return (
-    <IssueMutationsProvider>
+    <>
       <BoardCanvas issues={issues} onOpenIssue={openIssue} />
       <IssueDetailSheet
         openIdentifier={optimisticOpen}
@@ -224,6 +224,6 @@ export function BoardView({
         detail={detail}
         onClose={() => openIssue(null)}
       />
-    </IssueMutationsProvider>
+    </>
   );
 }

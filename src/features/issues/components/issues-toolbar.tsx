@@ -118,6 +118,7 @@ export function IssuesToolbar({
           aria-hidden="true"
         />
         <input
+          id="issues-search"
           type="search"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}

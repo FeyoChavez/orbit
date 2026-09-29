@@ -15,11 +15,12 @@ import {
   TEAM_KEY,
   toDateOnly,
   type IssueSnapshot,
+  type IssueStatus,
 } from "./domain";
 import { InvalidReferenceError, IssueNotFoundError } from "./errors";
 import { UNASSIGNED, type IssueFilters } from "./filters";
 import type { CreateIssueData, IssuePatch } from "./schemas";
-import type { IssueDetail, IssueListItem, IssueOptions, UserOption } from "./types";
+import type { IssueDetail, IssueListItem, IssueOptions, IssueSearchResult, UserOption } from "./types";
 
 // ─── Shapes ──────────────────────────────────────────────
 
@@ -162,6 +163,33 @@ export async function getIssueDetail(identifier: string): Promise<IssueDetail | 
       })),
     ]),
   };
+}
+
+const SEARCH_LIMIT = 8;
+
+/** Command palette "jump to issue" (FR-12): identifier or title match, most recent first. */
+export async function searchIssues(query: string): Promise<IssueSearchResult[]> {
+  const or: Prisma.IssueWhereInput[] = [
+    { title: { contains: query, mode: "insensitive" } },
+    { identifier: { contains: query, mode: "insensitive" } },
+  ];
+
+  const rows = await db.issue.findMany({
+    where: { team: { key: TEAM_KEY }, OR: or },
+    select: { id: true, identifier: true, title: true, status: true },
+    orderBy: { number: "desc" },
+    take: SEARCH_LIMIT,
+  });
+  return rows;
+}
+
+/**
+ * Command palette "change status of the open issue" (FR-12): an exact identifier lookup.
+ * `searchIssues`'s `contains` match and 8-row cap can't be reused here — a low-numbered
+ * identifier like ENG-1 is a substring of every ENG-1x/ENG-100+ issue and would get pushed out.
+ */
+export async function getIssueStatus(identifier: string): Promise<{ id: string; status: IssueStatus } | null> {
+  return db.issue.findUnique({ where: { identifier }, select: { id: true, status: true } });
 }
 
 /** Choices for the assignee, label and cycle pickers. Deduplicated per request. */

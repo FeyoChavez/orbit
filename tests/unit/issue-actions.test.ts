@@ -6,10 +6,18 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const requireUser = vi.fn();
 vi.mock("@/lib/auth", () => ({ requireUser }));
 
-const service = { createIssue: vi.fn(), updateIssue: vi.fn(), deleteIssue: vi.fn() };
+const service = {
+  createIssue: vi.fn(),
+  updateIssue: vi.fn(),
+  deleteIssue: vi.fn(),
+  searchIssues: vi.fn(),
+  getIssueStatus: vi.fn(),
+};
 vi.mock("@/features/issues/service", () => service);
 
-const { deleteIssueAction, updateIssueAction } = await import("@/features/issues/actions");
+const { deleteIssueAction, getIssueStatusAction, searchIssuesAction, updateIssueAction } = await import(
+  "@/features/issues/actions"
+);
 const { IssueNotFoundError } = await import("@/features/issues/errors");
 
 beforeEach(() => vi.clearAllMocks());
@@ -56,5 +64,44 @@ describe("updateIssueAction", () => {
     const result = await updateIssueAction({ id: "i1", patch: { title: "x" } });
     expect(result).toEqual({ ok: false, error: "Something went wrong. Please try again." });
     expect(log).toHaveBeenCalledOnce();
+  });
+});
+
+describe("searchIssuesAction", () => {
+  beforeEach(() => requireUser.mockResolvedValue({ id: "u1", role: "MEMBER" }));
+
+  it("rejects a blank query before calling the service", async () => {
+    const result = await searchIssuesAction({ q: "   " });
+    expect(result.ok).toBe(false);
+    expect(service.searchIssues).not.toHaveBeenCalled();
+  });
+
+  it("passes the trimmed query to the service", async () => {
+    const rows = [{ id: "i1", identifier: "ENG-1", title: "x", status: "TODO" }];
+    service.searchIssues.mockResolvedValue(rows);
+
+    const result = await searchIssuesAction({ q: "  eng-1  " });
+
+    expect(service.searchIssues).toHaveBeenCalledWith("eng-1");
+    expect(result).toEqual({ ok: true, data: rows });
+  });
+});
+
+describe("getIssueStatusAction", () => {
+  beforeEach(() => requireUser.mockResolvedValue({ id: "u1", role: "MEMBER" }));
+
+  it("rejects a malformed identifier before calling the service", async () => {
+    const result = await getIssueStatusAction({ identifier: "not-an-identifier" });
+    expect(result.ok).toBe(false);
+    expect(service.getIssueStatus).not.toHaveBeenCalled();
+  });
+
+  it("passes a valid identifier to the service", async () => {
+    service.getIssueStatus.mockResolvedValue({ id: "i1", status: "TODO" });
+
+    const result = await getIssueStatusAction({ identifier: "ENG-1" });
+
+    expect(service.getIssueStatus).toHaveBeenCalledWith("ENG-1");
+    expect(result).toEqual({ ok: true, data: { id: "i1", status: "TODO" } });
   });
 });
