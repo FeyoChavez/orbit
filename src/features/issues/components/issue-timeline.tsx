@@ -85,11 +85,39 @@ function describeLabels(fromValue: string | null, toValue: string | null) {
   );
 }
 
-/** One sentence per activity row, e.g. "changed status from Todo to In Progress". */
-function describeActivity({ type, field, fromValue, toValue }: ActivityEntry): React.ReactNode {
-  if (type === "ISSUE_CREATED") return "created the issue";
-  if (type === "PR_LINKED") return <>linked pull request {toValue ? <Strong>{toValue}</Strong> : null}</>;
+function PullRequestRef({ pullRequest }: { pullRequest: NonNullable<ActivityEntry["pullRequest"]> }) {
+  return (
+    <a
+      href={pullRequest.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="rounded-sm font-medium text-foreground underline decoration-border underline-offset-2 transition-colors duration-150 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      {pullRequest.repo}#{pullRequest.number}
+    </a>
+  );
+}
 
+/** One sentence per activity row, e.g. "changed status from Todo to In Progress". */
+function describeActivity(entry: ActivityEntry): React.ReactNode {
+  const { type, field, fromValue, toValue, pullRequest } = entry;
+  if (type === "ISSUE_CREATED") return "created the issue";
+  if (type === "PR_LINKED") {
+    if (pullRequest) return <>linked pull request <PullRequestRef pullRequest={pullRequest} /></>;
+    return <>linked pull request {toValue ? <Strong>{toValue}</Strong> : null}</>;
+  }
+  // Changes made by the GitHub webhook name the pull request that caused them (FR-15).
+  if (pullRequest) {
+    return (
+      <>
+        {describeFieldChange(field, fromValue, toValue)} via <PullRequestRef pullRequest={pullRequest} />
+      </>
+    );
+  }
+  return describeFieldChange(field, fromValue, toValue);
+}
+
+function describeFieldChange(field: string | null, fromValue: string | null, toValue: string | null): React.ReactNode {
   switch (field) {
     case "status":
       return (

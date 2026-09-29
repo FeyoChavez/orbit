@@ -242,20 +242,24 @@ model Comment {
 }
 
 model Activity {
-  id        String       @id @default(cuid())
-  issueId   String       @map("issue_id")
-  actorId   String?      @map("actor_id") // null = GitHub
-  type      ActivityType
-  field     String? // validated by Zod in the service
-  fromValue String?      @map("from_value")
-  toValue   String?      @map("to_value")
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String       @id @default(cuid())
+  issueId       String       @map("issue_id")
+  actorId       String?      @map("actor_id") // null = GitHub
+  type          ActivityType
+  field         String? // validated by Zod in the service
+  fromValue     String?      @map("from_value")
+  toValue       String?      @map("to_value")
+  // The pull request behind a GitHub (webhook) change; null for changes made in the app.
+  pullRequestId String?      @map("pull_request_id")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  issue       Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actor       User?            @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  pullRequest PullRequestLink? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
 
   @@index([issueId, createdAt])
   @@index([actorId])
+  @@index([pullRequestId])
   @@map("activities")
 }
 
@@ -269,7 +273,8 @@ model PullRequestLink {
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issue      Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  activities Activity[]
 
   @@unique([issueId, repo, number])
   @@index([repo, number])

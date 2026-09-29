@@ -20,7 +20,7 @@ const db = {
 };
 vi.mock("@/lib/db", () => ({ db }));
 
-const { createIssue, updateIssue, deleteIssue } = await import("@/features/issues/service");
+const { applyIssuePatch, createIssue, updateIssue, deleteIssue } = await import("@/features/issues/service");
 const { addComment } = await import("@/features/comments/service");
 const { InvalidReferenceError, IssueNotFoundError } = await import("@/features/issues/errors");
 const { createIssueSchema } = await import("@/features/issues/schemas");
@@ -174,6 +174,28 @@ describe("updateIssue", () => {
   it("reports a missing issue", async () => {
     tx.issue.findUnique.mockResolvedValue(null);
     await expect(updateIssue("u1", "nope", { title: "x" })).rejects.toBeInstanceOf(IssueNotFoundError);
+  });
+});
+
+describe("applyIssuePatch", () => {
+  it("runs in the caller's transaction and tags GitHub changes with their pull request", async () => {
+    await applyIssuePatch(tx as never, null, "i7", { status: "IN_REVIEW" }, { pullRequestId: "pr1" });
+
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.$queryRaw.mock.calls[0][0].join("?")).toMatch(/FOR UPDATE/);
+    expect(tx.activity.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          issueId: "i7",
+          actorId: null,
+          type: "FIELD_CHANGED",
+          field: "status",
+          fromValue: "TODO",
+          toValue: "IN_REVIEW",
+          pullRequestId: "pr1",
+        },
+      ],
+    });
   });
 });
 
