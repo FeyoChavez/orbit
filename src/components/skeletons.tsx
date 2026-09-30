@@ -30,9 +30,9 @@ export function ListSkeleton() {
 /** Board view: columns of cards. */
 export function BoardSkeleton() {
   return (
-    <div className="flex gap-3 overflow-hidden p-4" aria-busy="true" aria-label="Loading">
+    <div className="flex h-[calc(100svh-3rem)] gap-3 overflow-hidden p-4" aria-busy="true" aria-label="Loading">
       {[3, 2, 4, 1].map((cards, column) => (
-        <div key={column} className="flex w-72 shrink-0 flex-col gap-2">
+        <div key={column} className="flex w-[85vw] shrink-0 flex-col gap-2 sm:w-72">
           <div className="flex h-8 items-center gap-2 px-1">
             <Skeleton className="size-3.5 rounded-full" />
             <Skeleton className="h-3 w-20" />

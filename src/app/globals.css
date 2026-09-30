@@ -3,6 +3,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Zinc (shadcn new-york) + one brand accent. Light and dark are both first-class. */
 :root {
   --radius: 0.5rem;
