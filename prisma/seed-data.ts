@@ -2,7 +2,7 @@
 // No database access here, so the dates and invariants are unit tested (tests/unit/seed-data.test.ts);
 // prisma/seed.ts writes the plan.
 //
-// Every date is relative to the moment the seed runs, so re-running it before a demo keeps the
+// Every date is relative to the moment the seed runs, so re-running it keeps the
 // board current: about 4 open issues are always overdue and 3 due within 2 days (ENG-53's rules).
 import { todayUtc } from "@/features/cycles/domain";
 import {
@@ -391,7 +391,7 @@ const ISSUES: IssueSpec[] = [
     canceled: -20.4,
   },
 
-  // Reserved (requirements §4): Todo in the current cycle, never implemented on main before the demo.
+  // Reserved (requirements §4): Todo in the current cycle, not implemented on main.
   {
     n: 51,
     title: "Cycle burndown chart",
@@ -416,8 +416,8 @@ const ISSUES: IssueSpec[] = [
     cycle: 2,
     created: -8.3,
   },
-  // No RESERVED_NOTE on ENG-53, on purpose: it is the live-demo issue (PROMPTS.md), and the agent
-  // reads this description when it implements it on stage. A "don't build this" note would get in the way.
+  // No RESERVED_NOTE on ENG-53, on purpose: it is the next issue to build, and the agent reads this
+  // description when it does. A "don't build this" note would get in the way.
   {
     n: 53,
     title: "Overdue and at-risk indicators",

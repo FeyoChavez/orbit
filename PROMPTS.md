@@ -1,14 +1,14 @@
-# Prompts para Claude Code
+# Prompts used to build Orbit
 
-Cópialos en Claude Code (VS Code) **en orden**, una fase a la vez. Antes de cada fase activa
-**plan mode** (Shift+Tab hasta ver "plan mode"), revisa el plan, corrígelo si hace falta, anota
-tus correcciones en `docs/decision-log.md` y solo entonces apruébalo.
+Orbit was built with Claude Code, one phase at a time and in this order. Each phase started in
+**plan mode**: the engineer reviewed and corrected the plan before any code was written, and
+recorded the corrections in `docs/decision-log.md`.
 
-Al terminar cada fase: revisa el PR que abre Claude, haz merge tú y anota la hora en el decision log.
+Each phase ended with a pull request opened by the agent, and reviewed and merged by the engineer.
 
 ---
 
-## Fase 1 — Foundation
+## Phase 1: Foundation
 
 ```text
 Read CLAUDE.md and docs/requirements.md carefully. We are starting Orbit from an empty repo.
@@ -27,7 +27,7 @@ Work on branch eng-1-foundation. Do not implement issues, board or any feature y
 Present your plan first, including the Prisma schema, before writing code.
 ```
 
-## Fase 2 — Issues core
+## Phase 2: Issues core
 
 ```text
 Use the feature-workflow skill. Implement the issues core: FR-02 to FR-06, FR-08 to FR-10 and FR-14 from docs/requirements.md.
@@ -45,7 +45,7 @@ Key points:
 Branch: eng-2-issues-core.
 ```
 
-## Fase 3 — Board
+## Phase 3: Board
 
 ```text
 Use the feature-workflow skill. Implement FR-07: the kanban board.
@@ -60,7 +60,7 @@ Use the feature-workflow skill. Implement FR-07: the kanban board.
 Branch: eng-3-board.
 ```
 
-## Fase 4 — Command palette y atajos
+## Phase 4: Command palette and shortcuts
 
 ```text
 Use the feature-workflow skill. Implement FR-12, FR-13 and FR-17.
@@ -72,7 +72,7 @@ Use the feature-workflow skill. Implement FR-12, FR-13 and FR-17.
 Branch: eng-4-command-palette.
 ```
 
-## Fase 5 — Cycles e insights
+## Phase 5: Cycles and insights
 
 ```text
 Use the feature-workflow skill. Implement FR-11 and FR-16.
@@ -84,7 +84,7 @@ Use the feature-workflow skill. Implement FR-11 and FR-16.
 Branch: eng-5-cycles-insights.
 ```
 
-## Fase 6 — Integración con GitHub
+## Phase 6: GitHub integration
 
 ```text
 Use the feature-workflow skill. Implement FR-15: the GitHub webhook.
@@ -101,7 +101,7 @@ Use the feature-workflow skill. Implement FR-15: the GitHub webhook.
 Branch: eng-6-github-webhook.
 ```
 
-## Fase 7 — Seed, pulido y E2E
+## Phase 7: Seed, polish and E2E
 
 ```text
 Use the feature-workflow skill. Implement FR-18 and a final polish pass.
@@ -115,18 +115,3 @@ Use the feature-workflow skill. Implement FR-18 and a final polish pass.
 
 Branch: eng-7-seed-polish.
 ```
-
----
-
-## Prompt del live coding (el miércoles)
-
-Es el único cambio en vivo. Dilo en voz alta mientras lo escribes:
-
-```text
-Implement ENG-53 using the feature-workflow skill.
-```
-
-Eso es todo: la skill hace que Claude lea el issue desde Supabase, cree la rama, proponga el
-plan, implemente, pruebe, verifique con Playwright, pida revisión al subagente y abra el PR.
-Tu trabajo en escena es **revisar el plan en voz alta y corregir al menos una cosa** (ver el
-guion en `PLAN.md`).
