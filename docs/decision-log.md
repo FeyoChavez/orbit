@@ -1,7 +1,7 @@
 # Decision log
 
-Record every decision you (the engineer) made and every time you corrected the agent.
-This is the evidence for the "Who decided what" and "Where the agent was wrong" slides.
+Every decision the engineer made while building Orbit, and every time the agent was corrected.
+Rows marked *delegated* were decided by the agent, with the engineer's permission.
 
 | When | Area | Agent proposed | I decided / corrected | Why |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ This is the evidence for the "Who decided what" and "Where the agent was wrong" 
 | Sep 29 | Review suggestions (PR #4) | Apply suggestion 6 now; leave 1–5 and 7 for the phase 7 polish pass | Suggestion 6 done in this entry. The other six are open, awaiting the engineer's decision | Suggestions: `groupBy` aggregation for progress, the 1,000-issue cap, moving `defaultDraft` and `paletteCycles` into the domain for tests, hiding "Plan a cycle" from members, `generateMetadata` for the cycle title, a concurrency integration test |
 | Sep 29 | Webhook: data model | (A) nullable `activities.pull_request_id` FK, or (B) no migration, link only on `PR_LINKED` | Approved A (migration `activity_pull_request`) | FR-15 asks for the PR link on every GitHub entry, including status changes |
 | Sep 29 | Webhook: rules | Drafts link but don't move; never move Done/Canceled back to In Review; closed unmerged only updates link state; closing keywords read from title and body | Approved as proposed | Keeps GitHub from undoing human decisions; `ready_for_review` is the real "up for review" signal |
-| Sep 29 | Delegation | — | Engineer: "fix what's needed before the last phase, you can make the decisions". Entries below marked *delegated* were decided by the agent under that instruction | Stated here so the slides show who decided what |
+| Sep 29 | Delegation | — | Engineer: "fix what's needed before the last phase, you can make the decisions". Entries below marked *delegated* were decided by the agent under that instruction | Stated here so the log shows who decided what |
 | Sep 29 | Review suggestions (PR #8) | 10 optional suggestions, none must-fix | *Delegated.* Applied: lock issues before link rows, acknowledge unhandled actions before full validation, streaming 2 MB body cap, Node runtime, three accessibility fixes. Not applied: key links on repository id (data-model change, now backlog issue ENG-48); UI render tests (would add a testing library for little coverage) | The lock order removes a real deadlock with issue deletes; the rest are cheap and user-visible |
 | Sep 29 | Review suggestions (PR #4) | Six open suggestions | *Delegated.* Applied: members see "View cycles" instead of "Plan a cycle" on Insights; cycle page title is the cycle name (per-request cached lookup, session-checked). Not applied: `groupBy` for progress and the 1,000-issue cap (53 issues, no measurable gain); moving `defaultDraft`/`paletteCycles` (refactor only); concurrency integration test (needs a database in CI) | Fix what users see; don't refactor for a scale the MVP won't reach |
 | Sep 29 | npm audit | `npm audit fix --force` | *Delegated.* Not applied. The 4 high findings are inside the Prisma CLI (`deepmerge-ts`, `mysql2`), and the only fix is downgrading to Prisma 6 | The CLI merges only our own config and never loads MySQL; revisit when Prisma ships a patched 7.x |
@@ -36,17 +36,3 @@ This is the evidence for the "Who decided what" and "Where the agent was wrong" 
 | Sep 29 | Seed: reset guard | Require a flag before wiping (reviewer suggestion) | *Delegated.* Not added. The seed prints the database host it wrote to | Resetting is the seed's job, and the documented command stays `npx prisma db seed`. Anyone running it should know it wipes issues |
 | Sep 29 | Seed: ENG-51/52 cycle | Reviewer: §4 says ENG-51/52 "stay in the backlog"; move them out of Cycle 2 | *Delegated.* Kept in Cycle 2, status Todo | The engineer's phase 7 prompt says "status Todo in Cycle 2" for all three. "Backlog" in §4 means "not built", not the Backlog status. Cycle 2 therefore never reaches 100%, like a real cycle with carry-over |
 | Sep 29 | Before the demo | — | *Delegated.* Run `npx prisma db seed` on the demo's UTC day, after the last E2E run | Due dates are relative to the UTC day. Each E2E run also advances the issue counter, and the seed resets it, so the live ENG-53 work starts from a clean ENG-54 |
-| | | | | |
-
-## Build timing
-
-| Phase | Start | End | Notes |
-|---|---|---|---|
-| 1. Foundation | | | |
-| 2. Issues core | | | |
-| 3. Board | | | |
-| 4. Command palette and shortcuts | | | |
-| 5. Cycles and insights | | | |
-| 6. GitHub integration | | | |
-| 7. Seed, polish, tests, CI | | | |
-| **Total** | | | |

@@ -9,9 +9,8 @@
 | | |
 |---|---|
 | **Problem** | Small engineering teams need a fast, keyboard-first way to plan and track work, connected to their Git workflow. |
-| **Primary goal** | A premium, production-quality MVP that can be demoed live and extended live with one small feature. |
-| **Audience of the demo** | IT executives who used to program and want to understand how software is built with AI agents today. |
-| **Success criteria** | The product looks and feels premium, every core flow works end to end, it is deployed on Vercel, and a new feature can go from issue to production in under 15 minutes on stage. |
+| **Primary goal** | A premium, production-quality MVP that is easy to extend. |
+| **Success criteria** | The product looks and feels premium, every core flow works end to end, it is deployed on Vercel, and a new feature can go from issue to production in under 15 minutes. |
 
 ## 2. Users and roles
 
@@ -47,13 +46,11 @@ Sign-in is restricted to an allowlist of GitHub usernames (env var `ALLOWED_GITH
 
 ## 4. Reserved issues (NOT part of the MVP build)
 
-These issues are created in the seed data with status `Todo`. They must **not** be implemented on `main` before the presentation.
-
-**ENG-53 is the live demo change.** ENG-51 and ENG-52 stay in the backlog so the board looks like a real project.
+These issues are created in the seed data with status `Todo`. They are the next steps for Orbit and are **not** implemented on `main`.
 
 | ID | Issue | Acceptance criteria |
 |---|---|---|
-| **ENG-53** | **Overdue and at-risk indicators** (live demo) | 1. An issue whose due date is before today and whose status is not `Done` or `Canceled` shows a red "Overdue" badge. 2. An issue due today or within the next 2 days, and not `In Review`, `Done` or `Canceled`, shows an amber "At risk" badge. 3. Badges appear on list rows, board cards and the issue detail header. 4. The list view has an "Overdue" filter chip that shows only overdue issues and is reflected in the URL. 5. The state is derived from the due date and status — nothing new is stored in the database. |
+| **ENG-53** | **Overdue and at-risk indicators** | 1. An issue whose due date is before today and whose status is not `Done` or `Canceled` shows a red "Overdue" badge. 2. An issue due today or within the next 2 days, and not `In Review`, `Done` or `Canceled`, shows an amber "At risk" badge. 3. Badges appear on list rows, board cards and the issue detail header. 4. The list view has an "Overdue" filter chip that shows only overdue issues and is reflected in the URL. 5. The state is derived from the due date and status — nothing new is stored in the database. |
 | ENG-51 | Cycle burndown chart (backlog) | The cycle page shows a burndown chart (remaining points per day vs. ideal line). |
 | ENG-52 | AI effort estimate (backlog) | A "Suggest estimate" button returns a suggested point value with a rationale, applied only when the user accepts it. |
 
@@ -86,7 +83,7 @@ These were decided by the engineer before any code was written.
 | ADR-3 | **Server Actions for UI mutations, Route Handlers only for external callers** (webhook, health check) | Keeps the UI simple and typed; the only public HTTP surface is what outsiders need. | A full REST API for internal UI use. |
 | ADR-4 | **Service layer** per feature | Business rules (identifiers, status transitions, activity logging) live in one testable place. | Logic inside components or actions. |
 | ADR-5 | **Auth.js with GitHub provider** + allowlist | The audience and the workflow are GitHub-centric; no passwords to manage. | Email/password; Supabase Auth (would split the data layer's ownership). |
-| ADR-6 | **Polling for freshness** (board refetches every few seconds) | Simple and reliable on serverless; enough for the webhook to update the board on stage. | WebSockets / Realtime (more moving parts for little demo value). |
+| ADR-6 | **Polling for freshness** (board refetches every few seconds) | Simple and reliable on serverless; enough for the webhook to update the board on its own. | WebSockets / Realtime (more moving parts for little value here). |
 | ADR-7 | **Float `sortOrder`** with midpoint insertion | Drag and drop reorder with a single row update. | Rewriting every row's index on each move. |
 | ADR-8 | **Per-team counter row updated in a transaction** for `ENG-<n>` | Guarantees unique, gap-tolerant sequential identifiers. | `MAX(number) + 1` (race conditions). |
 
